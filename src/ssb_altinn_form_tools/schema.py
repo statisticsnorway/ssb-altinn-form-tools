@@ -1,99 +1,151 @@
+from datetime import datetime
+from typing import Any
+
 from sqlalchemy import BOOLEAN
+from sqlalchemy import JSON
 from sqlalchemy import TIMESTAMP
 from sqlalchemy import Column
+from sqlalchemy import DateTime
+from sqlalchemy import ForeignKeyConstraint
 from sqlalchemy import Integer
+from sqlalchemy import Sequence
 from sqlalchemy import String
+from sqlalchemy import UniqueConstraint
+from sqlalchemy import func
+from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy.orm import Mapped
-from sqlalchemy.orm import declarative_base
 from sqlalchemy.orm import declarative_mixin
+from sqlalchemy.orm import declared_attr
 from sqlalchemy.orm import mapped_column
 
-Base = declarative_base()
 
+class Base(DeclarativeBase):
+    """SQLAlchemy ORM base class."""
+    __table_args__ = {"schema": None}
+    @declared_attr
+    def id(cls) -> Mapped[int]:
+        seq = Sequence(
+            f"{cls.__tablename__}_id_seq",
+            metadata=cls.metadata,
+            schema=cls.metadata.schema,
+        )
+        return mapped_column(
+            Integer,
+            seq,
+            primary_key=True,
+            server_default=seq.next_value(),
+        )
 
-class KontaktInfo(Base):
-    """Represents contact information associated with a submitted form.
-
-    This table stores details about the person responsible for submitting or
-    verifying the form, including email, phone number, and validation status.
-
-    Attributes:
-        id (int): Auto-incrementing primary key.
-        iso_period (str): Iso period of the form.
-        skjema (str): Code or identifier of the form.
-        ident (str): Identifier of the reporting unit.
-        refnr (str): Reference number of the submitted form.
-        kontaktperson (str): Name of the contact person.
-        epost (str): Email address associated with the contact.
-        telefon (str): Phone number for the contact person.
-        bekreftet_kontaktinfo (str): Flag or marker indicating whether contact
-            information has been confirmed.
-        kommentar_kontaktinfo (str): Free-text comment regarding contact info.
-        kommentar_krevende (str): Notes regarding challenging communication cases.
-    """
-
-    __tablename__ = "kontaktinfo"
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    iso_period = Column(String)
-    skjema = Column(String)
-    ident = Column(String)
-    refnr = Column(String)
-    kontaktperson = Column(String)
-    epost = Column(String)
-    telefon = Column(String)
-    bekreftet_kontaktinfo = Column(String)
-    kommentar_kontaktinfo = Column(String)
-    kommentar_krevende = Column(String)
+    def to_dict(self) -> dict[str, Any]:
+        """Method for concerting a model to a dictionary."""
+        return {
+            key: value
+            for key, value in self.__dict__.items()
+            if not key.startswith("_")
+        }
 
 
 class Enheter(Base):
     """Represents a reporting unit submitting a form.
 
     Attributes:
-        id (int): Auto-incrementing primary key.
-        iso_period (str): Iso period of the form.
-        ident (str): Unique identifier of the reporting unit.
-        skjema (str): Form code or identifier.
+        id: Auto-incrementing primary key.
+        iso_periode: Iso period of the form.
+        ident: Unique identifier of the reporting unit.
+        skjema: Form code or identifier.
     """
 
-    __tablename__ = "enheter"
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    iso_period = Column(String)
-    ident = Column(String)
-    skjema = Column(String)
+    __tablename__: str = "enheter"
+    iso_periode: Column[str] = Column(String)
+    ident: Column[str] = Column(String)
+    skjema: Column[str] = Column(String)
+    __table_args__ = (
+        UniqueConstraint("ident", "iso_period", name="uq_enheter_ident_iso_period"),
+    )
 
 
 class SkjemaMottak(Base):
-    """Represents the reception metadata for a submitted form.
+    """Represents reception metadata for a submitted form.
 
-    Stores information about when the form was received, whether it is active,
-    and any associated comments.
+    Stores information about the reporting period, form, reporting unit,
+    form version, reception timestamp, status, and associated comments.
 
     Attributes:
-        id (int): Auto-incrementing primary key.
-        iso_period (str): Iso period of the form.
-        skjema (str): Form code or identifier.
-        ident (str): Identifier of the reporting unit.
-        refnr (str): Unique reference number for the form instance.
-        kommentar (str): Free-text comment associated with reception.
-        dato_mottatt (datetime): Timestamp of when the form was received.
-        editert (str): Marker indicating whether the form has been edited.
-        aktiv (bool): Indicates whether the reception entry is active.
+        id: Auto-incrementing primary key.
+        iso_periode: ISO period associated with the form.
+        start_dato: Start date of the reporting period.
+        slutt_dato: End date of the reporting period.
+        skjema: Form code or identifier.
+        skjema_versjon: Version of the submitted form, if available.
+        ident: Identifier of the reporting unit.
+        refnr: Reference number for the form submission.
+        kommentar: Free-text comment associated with the reception.
+        dato_mottatt: Timestamp when the form was received.
+        status: Marker indicating whether the form has been edited.
+        aktiv: Indicates whether the reception entry is active.
     """
 
-    __tablename__ = "skjemamottak"
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    iso_period = Column(String)
-    start_date = Column(TIMESTAMP)
-    end_date = Column(TIMESTAMP)
-    skjema = Column(String)
-    skjema_versjon = Column(String, nullable=True)
-    ident = Column(String)
-    refnr = Column(String)
-    kommentar = Column(String)
-    dato_mottatt = Column(TIMESTAMP)
-    editert = Column(String)
-    aktiv = Column(BOOLEAN)
+    __tablename__: str = "skjemamottak"
+    iso_periode: Column[str] = Column(String)
+    start_dato: Column[datetime] = Column(TIMESTAMP)
+    slutt_dato: Column[datetime] = Column(TIMESTAMP)
+    skjema: Column[str] = Column(String)
+    skjema_versjon: Column[str] = Column(String, nullable=True)
+    ident: Column[str] = Column(String)
+    refnr: Column[str] = Column(String)
+    kommentar: Column[str] = Column(String)
+    dato_mottatt: Column[datetime] = Column(TIMESTAMP)
+    status: Column[str] = Column(String)
+    aktiv: Column[bool] = Column(BOOLEAN)
+
+    __table_args__ = (
+        UniqueConstraint("refnr", name="uq_skjemamottak_refnr"),
+        ForeignKeyConstraint(
+            ["ident", "iso_period"],
+            ["enheter.ident", "enheter.iso_period"],
+            name="fk_skjemamottak_ident_iso_period",
+        ),
+    )
+
+
+class KontaktInfo(Base):
+    """Represents contact information associated with a submitted form.
+
+    Stores details about the person responsible for submitting or verifying
+    the form, including contact details, validation status, and comments.
+
+    Attributes:
+        id: Auto-incrementing primary key.
+        iso_period: ISO period associated with the form.
+        skjema: Code or identifier of the form.
+        ident: Identifier of the reporting unit.
+        refnr: Reference number of the submitted form.
+        kontaktperson: Name of the contact person.
+        epost: Email address associated with the contact.
+        telefon: Phone number for the contact person.
+        bekreftet_kontaktinfo: Marker indicating whether contact information
+            has been confirmed.
+        kommentar_kontaktinfo: Free-text comment regarding contact information.
+        kommentar_krevende: Notes regarding challenging communication cases.
+    """
+
+    __tablename__: str = "kontaktinfo"
+    iso_periode: Column[str] = Column(String)
+    skjema: Column[str] = Column(String)
+    ident: Column[str] = Column(String)
+    refnr: Column[str] = Column(String)
+    kontaktperson: Column[str] = Column(String)
+    epost: Column[str] = Column(String)
+    telefon: Column[str] = Column(String)
+    bekreftet_kontaktinfo: Column[str] = Column(String)
+    kommentar_kontaktinfo: Column[str] = Column(String)
+    kommentar_krevende: Column[str] = Column(String)
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["refnr"], ["skjemamottak.refnr"], name="fk_kontaktinfo_refnr"
+        ),
+    )
 
 
 class EnhetsInfo(Base):
@@ -103,18 +155,25 @@ class EnhetsInfo(Base):
 
     Attributes:
         id (int): Auto-incrementing primary key.
-        iso_period (str): Iso period of the form.
+        iso_periode (str): Iso period of the form.
         ident (str): Identifier of the reporting unit.
-        variabel (str): Name of the metadata variable.
-        verdi (str): Value of the metadata variable.
+        variabel (str): Name of the metadata variabel.
+        verdi (str): Value of the metadata variabel.
     """
 
-    __tablename__ = "enhetsinfo"
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    iso_period = Column(String)
-    ident = Column(String)
-    variabel = Column(String)
-    verdi = Column(String)
+    __tablename__: str = "enhetsinfo"
+    iso_periode: Column[str] = Column(String)
+    ident: Column[str] = Column(String)
+    variabel: Column[str] = Column(String)
+    verdi: Column[str] = Column(String)
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["ident", "iso_period"],
+            ["enheter.ident", "enheter.iso_period"],
+            name="fk_enhetsinfo_ident_iso_period",
+        ),
+    )
 
 
 class Kontroller(Base):
@@ -125,24 +184,31 @@ class Kontroller(Base):
 
     Attributes:
         id (int): Auto-incrementing primary key.
-        iso_period (str): Iso period of the form.
+        iso_periode (str): Iso period of the form.
         skjema (str): Form code or identifier.
         kontrollid (str): Unique identifier for the control rule.
         kontrolltype (str): Type or category of the control.
         beskrivelse (str): Description of the control logic.
-        sorting_var (str): Variable used for sorting control rules.
+        sorting_var (str): variable used for sorting control rules.
         sorting_order (str): Order key used for deterministic sorting.
     """
 
-    __tablename__ = "kontroller"
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    iso_period = Column(String)
-    skjema = Column(String)
-    kontrollid = Column(String)
-    kontrolltype = Column(String)
-    beskrivelse = Column(String)
-    sorting_var = Column(String)
-    sorting_order = Column(String)
+    __tablename__: str = "kontroller"
+    iso_periode: Column[str] = Column(String)
+    skjema: Column[str] = Column(String)
+    kontrollid: Column[str] = Column(String)
+    kontrolltype: Column[str] = Column(String)
+    beskrivelse: Column[str] = Column(String)
+    sorting_var: Column[str] = Column(String)
+    sorting_order: Column[str] = Column(String)
+
+    __table_args__ = (
+        UniqueConstraint(
+            "skjema",
+            "iso_period",
+            name="uq_kontroller",
+        ),
+    )
 
 
 class KontrollUtslag(Base):
@@ -150,7 +216,7 @@ class KontrollUtslag(Base):
 
     Attributes:
         id (int): Auto-incrementing primary key.
-        iso_period (str): Iso period of the form.
+        iso_periode (str): Iso period of the form.
         skjema (str): Form code or identifier.
         kontrollid (str): Identifier of the applied control rule.
         ident (str): Identifier of the reporting unit.
@@ -159,15 +225,27 @@ class KontrollUtslag(Base):
         verdi (int): Value associated with the control evaluation result.
     """
 
-    __tablename__ = "kontrollutslag"
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    iso_period = Column(String)
-    skjema = Column(String)
-    kontrollid = Column(String)
-    ident = Column(String)
-    refnr = Column(String)
-    utslag = Column(BOOLEAN)
-    verdi = Column(Integer)
+    __tablename__: str = "kontrollutslag"
+    iso_periode: Column[str] = Column(String)
+    skjema: Column[str] = Column(String)
+    kontrollid: Column[str] = Column(String)
+    ident: Column[str] = Column(String)
+    refnr: Column[str] = Column(String)
+    utslag: Column[bool] = Column(BOOLEAN)
+    verdi: Column[int] = Column(Integer)
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["refnr"],
+            ["skjemamottak.refnr"],
+            name="fk_kontrollutslag_refnr",
+        ),
+        ForeignKeyConstraint(
+            ["skjema", "iso_period"],
+            ["kontroller.skjema", "kontroller.iso_period"],
+            name="fk_kontrollutslag_iso_period_skjema",
+        ),
+    )
 
 
 @declarative_mixin
@@ -178,7 +256,7 @@ class SkjemadataBase(Base):
 
     Attributes:
         id (int): Auto-incrementing primary key.
-        iso_period (str): Iso period of the form.
+        iso_periode (str): Iso period of the form.
         skjema (str): Form code or identifier.
         ident (str): Identifier of the reporting unit.
         refnr (str): Reference number of the submitted form.
@@ -190,9 +268,8 @@ class SkjemadataBase(Base):
         indeks (int): Index for repeated structures (arrays/lists).
     """
 
-    __abstract__ = True
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    iso_period: Mapped[str] = mapped_column(String)
+    __abstract__: bool = True
+    iso_periode: Mapped[str] = mapped_column(String)
     skjema: Mapped[str] = mapped_column(String)
     ident: Mapped[str] = mapped_column(String)
     refnr: Mapped[str] = mapped_column(String)
@@ -207,13 +284,32 @@ class SkjemadataBase(Base):
 class Skjemadata(SkjemadataBase):
     """Table for skjema data."""
 
-    __tablename__ = "skjemadata"
+    __tablename__: str = "skjemadata"
+    editeringskode: Mapped[str] = mapped_column(String, nullable=False, default="0")
+    aarsak_editering: Mapped[str] = mapped_column(String, nullable=True)
+    endret_av: Mapped[str] = mapped_column(String, nullable=True)
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["refnr"],
+            ["skjemamottak.refnr"],
+            name="fk_skjemadata_refnr",
+        ),
+    )
 
 
 class SkjemadataUnedited(SkjemadataBase):
     """Same table as skjemadata, but should not be edited."""
 
-    __tablename__ = "skjemadata_editert"
+    __tablename__: str = "skjemadata_ueditert"
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["refnr"],
+            ["skjemamottak.refnr"],
+            name="fk_skjemadata_unedited_refnr",
+        ),
+    )
 
 
 class OptionNodes(Base):
@@ -223,18 +319,26 @@ class OptionNodes(Base):
 
     Attributes:
         id (int): Auto-incrementing primary key.
-        iso_period (str): Iso period of the form.
+        iso_periode (str): Iso period of the form.
         skjema (str): Form code or identifier.
-        node_name (str): Name of the node in the form
-        options_id (str): Id for the option list
+        node_navn (str): Name of the node in the form
+        svaralternativ_id (str): Id for the option list
     """
 
-    __tablename__ = "optionnodes"
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    iso_period = Column(String)
-    skjema = Column(String)
-    node_name = Column(String)
-    options_id = Column(String)
+    __tablename__: str = "optionnodes"
+    iso_periode: Column[str] = Column(String)
+    skjema: Column[str] = Column(String)
+    node_navn: Column[str] = Column(String)
+    svaralternativ_id: Column[str] = Column(String)
+
+    __table_args__ = (
+        UniqueConstraint(
+            "iso_period",
+            "skjema",
+            "options_id",
+            name="uq_optionnodes_skjema_iso_period_options_id",
+        ),
+    )
 
 
 class OptionsLists(Base):
@@ -244,17 +348,55 @@ class OptionsLists(Base):
 
     Attributes:
         id (int): Auto-incrementing primary key.
-        iso_period (str): Iso period of the form.
+        iso_periode (str): Iso period of the form.
         skjema (str): Form code or identifier.
-        options_id (str): Id for the option list
-        label (str): Label in the form
-        value (str): Value in the form
+        svaralternativ_id (str): Id for the option list
+        visningsnavn (str): Label in the form
+        verdi (str): Value in the form
     """
 
-    __tablename__ = "optionslists"
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    iso_period = Column(String)
-    skjema = Column(String)
-    options_id = Column(String)
-    label = Column(String)
-    value = Column(String)
+    __tablename__: str = "optionslists"
+    iso_periode: Column[str] = Column(String)
+    skjema: Column[str] = Column(String)
+    options_id: Column[str] = Column(String)
+    label: Column[str] = Column(String)
+    value: Column[str] = Column(String)
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["iso_period", "skjema", "options_id"],
+            ["optionnodes.iso_period", "optionnodes.skjema", "optionnodes.options_id"],
+            name="fk_optionslist_options_id_skjema_iso_period",
+        ),
+    )
+
+
+class EditeringsHistorikk(Base):
+    """Represents a table for the editing history.
+
+    Attributes:
+        id (int): Auto-incrementing primary key.
+        row_id (int): Id of the changed row.
+        operation (str): The operation performed.
+        old_data (dict | None): The old row if a DELETE or UPDATE.
+        new_data (dict | None): The new row if an UPDATE or INSERT.
+        table (str): Name of the affected table.
+        changed_at (datetime): Timestamp for the change.
+    """
+
+    __tablename__: str = "editerings_historikk"
+    row_id: Column[int] = Column(Integer, nullable=False)
+    operation: Column[str] = Column(String, nullable=False)
+    old_data: Column[dict | None] = Column(JSON, nullable=True)
+    new_data: Column[dict | None] = Column(JSON, nullable=True)
+    table: Column[str] = Column(String, nullable=False)
+    changed_at: Column[datetime] = Column(
+        DateTime,
+        nullable=False,
+        server_default=func.now(),
+    )
+    iso_periode: Column[str] = Column(String)
+    skjema: Column[str] = Column(String)
+    svaralternativ_id: Column[str] = Column(String)
+    visningsnavn: Column[str] = Column(String)
+    verdi: Column[str] = Column(String)

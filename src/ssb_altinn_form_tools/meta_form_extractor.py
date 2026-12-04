@@ -1,5 +1,6 @@
 from abc import ABC
 from abc import abstractmethod
+from typing import Any
 
 from .models import ContactInfo
 from .models import ExtractedForm
@@ -9,7 +10,7 @@ from .models import FormReception
 from .models import Unit
 from .models import UnitInfo
 
-InputFormType = dict[str, list | dict | str | int | None]
+InputFormType = dict[str, list[Any] | dict[str, Any] | str | int | None]
 
 
 class MetaFormExtractor(ABC):
@@ -29,16 +30,16 @@ class MetaFormExtractor(ABC):
         form: str,
         ident: str,
         refnr: str,
-        iso_period: str,
+        iso_periode: str,
     ) -> ContactInfo:
         """Extracts contact information from parsed form data.
 
         Args:
-            form_dict_data (InputFormType): Raw form content derived from XML.
-            form (str): Form code or type identifier.
-            ident (str): Identifier of the reporting unit.
-            refnr (str): Reference number associated with the form instance.
-            iso_period (str): Registered iso_period.
+            form_dict_data: Raw form content derived from XML.
+            form: Form code or type identifier.
+            ident: Identifier of the reporting unit.
+            refnr: Reference number associated with the form instance.
+            iso_periode: Registered iso_periode.
 
         Returns:
             ContactInfo: Structured contact metadata extracted from the form.
@@ -52,16 +53,16 @@ class MetaFormExtractor(ABC):
         form: str,
         ident: str,
         refnr: str,
-        iso_period: str,
+        iso_periode: str,
     ) -> list[FormData]:
         """Extracts detailed field-level form data.
 
         Args:
-            form_dict_data (InputFormType): Parsed form content containing field values.
-            form (str): Form name or identifier.
-            ident (str): Identifier of the reporting unit.
-            refnr (str): Reference number for the submitted form.
-            iso_period (str): Registered iso_period.
+            form_dict_data: Parsed form content containing field values.
+            form: Form name or identifier.
+            ident: Identifier of the reporting unit.
+            refnr: Reference number for the submitted form.
+            iso_periode: Registered iso_periode.
 
         Returns:
             list[FormData]: A list of validated form data entries.
@@ -75,40 +76,40 @@ class MetaFormExtractor(ABC):
         """Extracts reception and submission metadata for the form.
 
         Args:
-            form_dict_data (InputFormType): XML-derived internal metadata section.
-            json_data (FormJsonData): Supplemental metadata from JSON.
+            form_dict_data: XML-derived internal metadata section.
+            json_data: Supplemental metadata from JSON.
 
         Returns:
             FormReception: Structured information about form reception.
         """
         ...
 
-    def extract_unit(self, form: str, ident: str, iso_period: str) -> Unit:
+    def extract_unit(self, form: str, ident: str, iso_periode: str) -> Unit:
         """Constructs a basic ``Unit`` model from form metadata.
 
         This default implementation requires no override unless additional
         fields or lookup logic are necessary.
 
         Args:
-            form (str): Form name or code.
-            ident (str): Identifier of the reporting unit.
-            iso_period (str): Registered iso_period.
+            form: Form name or code.
+            ident: Identifier of the reporting unit.
+            iso_periode: Registered iso_periode.
 
         Returns:
             Unit: A ``Unit`` model representing the reporting entity.
         """
-        return Unit(ident=ident, skjema=form, iso_period=iso_period)
+        return Unit(ident=ident, skjema=form, iso_periode=iso_periode)
 
     @abstractmethod
     def extract_unit_info(
-        self, form_dict_data: InputFormType, ident: str, iso_period: str
+        self, form_dict_data: InputFormType, ident: str, iso_periode: str
     ) -> list[UnitInfo]:
         """Extracts additional unit-level metadata from the form.
 
         Args:
-            form_dict_data (InputFormType): Parsed XML content containing internal metadata.
-            ident (str): Identifier of the reporting unit.
-            iso_period (str): Registered iso_period.
+            form_dict_data: Parsed XML content containing internal metadata.
+            ident: Identifier of the reporting unit.
+            iso_periode: Registered iso_periode.
 
         Returns:
             list[UnitInfo]: Structured metadata entries describing unit attributes.
@@ -133,8 +134,8 @@ class MetaFormExtractor(ABC):
             3. Construct and return an ``ExtractedForm`` model containing all components.
 
         Args:
-            form_dict_data (InputFormType): XML-derived form content.
-            json_data (FormJsonData): Supplemental metadata associated with the form.
+            form_dict_data: XML-derived form content.
+            json_data: Supplemental metadata associated with the form.
 
         Returns:
             ExtractedForm: A fully aggregated model containing all parsed form sections.
@@ -148,23 +149,23 @@ class MetaFormExtractor(ABC):
                 form=form_info.skjema,
                 ident=form_info.ident,
                 refnr=form_info.refnr,
-                iso_period=form_info.iso_period,
+                iso_periode=form_info.iso_periode,
             ),
             unit=self.extract_unit(
                 form=form_info.skjema,
                 ident=form_info.ident,
-                iso_period=form_info.iso_period,
+                iso_periode=form_info.iso_periode,
             ),
             unit_info=self.extract_unit_info(
                 form_dict_data,
                 ident=form_info.ident,
-                iso_period=form_info.iso_period,
+                iso_periode=form_info.iso_periode,
             ),
             form_data=self.extract_form_data(
                 form_dict_data,
                 form=form_info.skjema,
                 ident=form_info.ident,
                 refnr=form_info.refnr,
-                iso_period=form_info.iso_period,
+                iso_periode=form_info.iso_periode,
             ),
         )

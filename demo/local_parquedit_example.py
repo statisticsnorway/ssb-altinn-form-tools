@@ -16,12 +16,6 @@ extractor = DefaultFormExtractor()
 
 parquedit_conn = ParquEdit.local("data")
 
-
-def get_duckdb_connection():
-    raw = parquedit_conn._get_connection().raw
-    return raw
-
-
 connector = ParqueditStorageConnector(parquedit_conn)
 for form_number in ["RA0485"]:
 

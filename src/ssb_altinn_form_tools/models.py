@@ -3,7 +3,6 @@ from __future__ import annotations
 import datetime
 from typing import Any
 from typing import Literal
-from typing import Union
 
 import pendulum
 from pydantic import BaseModel
@@ -12,6 +11,11 @@ from pydantic import Field
 from pydantic import field_validator
 from pydantic import model_validator
 from pydantic_core import PydanticCustomError
+
+
+class Base(BaseModel):
+    """Base model for setting global settings."""
+    model_config = ConfigDict(frozen=True)
 
 
 class FormNode(BaseModel):
@@ -42,36 +46,36 @@ class FormNode(BaseModel):
         return f"{self.__class__.__name__}(\n" + self.model_dump_json(indent=2) + "\n)"
 
 
-class FormData(FormNode):
+class FormData(FormNode, Base):
     """Represents a single form data entry with contextual identifiers.
 
     Extends :class:`FormNode` by adding form scoping information such as
     year, form code, unit identifier, and reference number.
 
     Attributes:
-        aar (int): Reporting year.
-        skjema (str): Form name or code (e.g., RA-number).
-        ident (str): Identifier of the reporting unit.
-        refnr (str): Reference number of the submitted form instance.
+        iso_periode: Reporting year.
+        skjema: Form name or code (e.g., RA-number).
+        ident: Identifier of the reporting unit.
+        refnr: Reference number of the submitted form instance.
     """
 
-    iso_period: str
+    iso_periode: str
     skjema: str
     ident: str
     refnr: str
 
     @staticmethod
     def from_form_data(
-        node: FormNode, form: str, ident: str, refnr: str, iso_period: str
+        node: FormNode, form: str, ident: str, refnr: str, iso_periode: str
     ) -> FormData:
         """Constructs a :class:`FormData` from a :class:`FormNode` and context.
 
         Args:
-            node (FormNode): The base node carrying path/name/value metadata.
-            form (str): Form code/name to attach.
-            ident (str): Unit identifier to attach.
-            refnr (str): Form instance reference to attach.
-            iso_period (str): Registered iso_period.
+            node: The base node carrying path/name/value metadata.
+            form: Form code/name to attach.
+            ident: Unit identifier to attach.
+            refnr: Form instance reference to attach.
+            iso_periode: Registered iso_periode.
 
         Returns:
             FormData: The composed form data entry with context.
@@ -80,7 +84,7 @@ class FormData(FormNode):
             skjema=form,
             ident=ident,
             refnr=refnr,
-            iso_period=iso_period,
+            iso_periode=iso_periode,
             **node.model_dump(),
         )
 
@@ -89,26 +93,26 @@ class FormData(FormNode):
         return f"{self.__class__.__name__}(\n" + self.model_dump_json(indent=2) + "\n)"
 
 
-class ContactInfo(BaseModel):
+class ContactInfo(Base):
     """Contact information associated with a submitted form.
 
     Field values are mapped from upstream aliases using Pydantic's `Field(validation_alias=...)`.
 
     Attributes:
-        aar (int): Reporting year.
-        skjema (str): Form name or code (e.g., RA-number).
-        ident (str): Identifier of the reporting unit.
-        refnr (str): Reference number for the submitted form.
-        kontaktperson (str): Name of the contact person. Alias: ``kontaktPersonNavn``.
-        epost (str | None): Email address. Alias: ``kontaktPersonEpost``.
-        telefon (str): Phone number. Alias: ``kontaktPersonTelefon``.
-        bekreftet_kontaktinfo (bool): Whether contact info is confirmed.
-        kommentar_kontaktinfo (str | None): Free-text comment. Alias: ``kontaktKommentar``.
-        kommentar_krevende (str | None): Notes about demanding/complex contact cases.
+        iso_periode: Reporting year.
+        skjema: Form name or code (e.g., RA-number).
+        ident: Identifier of the reporting unit.
+        refnr: Reference number for the submitted form.
+        kontaktperson: Name of the contact person. Alias: ``kontaktPersonNavn``.
+        epost: Email address. Alias: ``kontaktPersonEpost``.
+        telefon: Phone number. Alias: ``kontaktPersonTelefon``.
+        bekreftet_kontaktinfo: Whether contact info is confirmed.
+        kommentar_kontaktinfo: Free-text comment. Alias: ``kontaktKommentar``.
+        kommentar_krevende: Notes about demanding/complex contact cases.
             Alias: ``kontaktKrevende``.
     """
 
-    iso_period: str
+    iso_periode: str
     skjema: str
     ident: str
     refnr: str
@@ -130,16 +134,16 @@ class ContactInfo(BaseModel):
         return f"{self.__class__.__name__}(\n" + self.model_dump_json(indent=2) + "\n)"
 
 
-class Unit(BaseModel):
+class Unit(Base):
     """Represents a reporting unit (entity submitting the form).
 
     Attributes:
-        aar (int): Reporting year.
-        ident (str): Unique identifier of the reporting unit.
-        skjema (str): Form name or code (e.g., RA-number).
+        iso_periode: Reporting year.
+        ident: Unique identifier of the reporting unit.
+        skjema: Form name or code (e.g., RA-number).
     """
 
-    iso_period: str
+    iso_periode: str
     ident: str
     skjema: str
 
@@ -148,17 +152,17 @@ class Unit(BaseModel):
         return f"{self.__class__.__name__}(\n" + self.model_dump_json(indent=2) + "\n)"
 
 
-class UnitInfo(BaseModel):
+class UnitInfo(Base):
     """Represents an additional key-value attribute for a unit.
 
     Attributes:
-        aar (int): Reporting year.
-        ident (str): Identifier of the reporting unit.
-        variabel (str): Name of the metadata variable.
-        verdi (str | None): Value of the metadata variable.
+        iso_periode: Reporting year.
+        ident: Identifier of the reporting unit.
+        variabel: Name of the metadata variable.
+        verdi: Value of the metadata variable.
     """
 
-    iso_period: str
+    iso_periode: str
     ident: str
     variabel: str
     verdi: str | None = Field(default=None)
@@ -168,38 +172,44 @@ class UnitInfo(BaseModel):
         return f"{self.__class__.__name__}(\n" + self.model_dump_json(indent=2) + "\n)"
 
 
-class FormReception(BaseModel):
-    """Reception/submission metadata for a specific form instance.
+class FormReception(Base):
+    """Reception and submission metadata for a specific form instance.
 
-    This model is configured to **validate by field aliases** to match upstream
-    keys from external sources (e.g., Altinn). See `model_config`.
+    Configured to validate input using both field names and aliases to support
+    keys from external sources such as Altinn.
 
     Attributes:
-        aar (int): Reporting year. Alias: ``periodeAAr``.
-        skjema (str): Form name/code. Alias: ``raNummer``.
-        ident (str): Reporting unit identifier. Alias: ``enhetsIdent``.
-        refnr (str): Reference number. Alias: ``altinnReferanse``.
-        dato_mottatt (datetime.datetime): Submission timestamp.
+        start_dato: Start date of the reporting period.
+        slutt_dato: End date of the reporting period.
+        iso_periode: ISO period associated with the form.
+        skjema_versjon: Version of the submitted form, if available.
+        skjema: Form name or code. Alias: ``raNummer``.
+        ident: Reporting unit identifier. Alias: ``enhetsIdent``.
+        refnr: Reference number of the submitted form. Alias: ``altinnReferanse``.
+        dato_mottatt: Timestamp when the form was received.
             Alias: ``altinnTidspunktLevert``.
-        editert (Literal["ferdig editert", "under editering", "ikke editert"]):
-            Edit status of the form.
-        kommentar (str): Free-text comment associated with reception.
-        aktiv (bool): Whether the form instance is considered active.
+        status: Edit status of the form.
+        kommentar: Free-text comment associated with the reception.
+        aktiv: Indicates whether the form instance is active.
+        model_config: Pydantic model configuration for validating both field
+            names and aliases.
 
     Notes:
-        ``model_config = ConfigDict(validate_by_alias=True, validate_by_name=True)``
-        enables population/validation using both the alias and the field name.
+        ``model_config`` enables validation using both field aliases and field
+        names.
     """
 
-    start_date: datetime.datetime = Field()
-    end_date: datetime.datetime = Field()
-    iso_period: str = Field()
+    start_dato: datetime.datetime = Field()
+    slutt_dato: datetime.datetime = Field()
+    iso_periode: str = Field()
     skjema_versjon: str | None = Field(default=None, validation_alias="skjemaVersjon")
     skjema: str = Field(validation_alias="raNummer")
     ident: str = Field(validation_alias="enhetsIdent")
     refnr: str = Field(validation_alias="altinnReferanse")
     dato_mottatt: datetime.datetime = Field(validation_alias="altinnTidspunktLevert")
-    editert: Literal["ferdig editert", "under editering", "ikke editert"]
+    status: Literal["Ferdig", "Under arbeid", "Ubehandlet"] = Field(
+        default="Under arbeid"
+    )
     kommentar: str
     aktiv: bool
 
@@ -210,7 +220,7 @@ class FormReception(BaseModel):
     def validator(cls, data: Any) -> Any:
         """Custom validator to parse periods from xml-forms."""
         # The validation is mostly deriving variables. Can skip that if they already exists
-        if all(var in data for var in ["start_date", "end_date", "iso_period"]):
+        if all(var in data for var in ["start_dato", "slutt_dato", "iso_periode"]):
             return data
 
         try:
@@ -273,9 +283,9 @@ class FormReception(BaseModel):
                 {"period": period_type},
             )
 
-        data["start_date"] = start
-        data["end_date"] = end
-        data["iso_period"] = iso_format
+        data["start_dato"] = start
+        data["slutt_dato"] = end
+        data["iso_periode"] = iso_format
 
         return data
 
@@ -284,7 +294,7 @@ class FormReception(BaseModel):
         return f"{self.__class__.__name__}(\n" + self.model_dump_json(indent=2) + "\n)"
 
 
-class FormJsonData(BaseModel):
+class FormJsonData(Base):
     """Lightweight JSON metadata accompanying a form file.
 
     Attributes:
@@ -302,7 +312,7 @@ class FormJsonData(BaseModel):
         return f"{self.__class__.__name__}(\n" + self.model_dump_json(indent=2) + "\n)"
 
 
-class ExtractedForm(BaseModel):
+class ExtractedForm(Base):
     """Aggregates all structured sections extracted for a form instance.
 
     Attributes:
@@ -324,16 +334,16 @@ class ExtractedForm(BaseModel):
         return f"{self.__class__.__name__}(\n" + self.model_dump_json(indent=2) + "\n)"
 
 
-class OptionNodes(BaseModel):
+class OptionNodes(Base):
     """Model for represention what options_id nodes should map to."""
 
-    iso_period: str
+    iso_periode: str
     skjema: str
     option_id: str
     node_list: set[str]
 
 
-class OptionModel(BaseModel):
+class OptionModel(Base):
     """Model representing an option."""
 
     value: str
@@ -344,10 +354,10 @@ class OptionModel(BaseModel):
         return self.value.__hash__()
 
 
-class OptionMetadataModel(BaseModel):
+class OptionMetadataModel(Base):
     """Model representing options metadata collected from Altinn api."""
 
-    iso_period: str
+    iso_periode: str
     skjema: str
     options: list[OptionModel] = Field(validation_alias="options")
     options_id: str = Field(validation_alias="optionsId")
@@ -399,4 +409,4 @@ class NumberFormatModel(BaseModel):
 class FormattingMetadataModel(BaseModel):
     """Parent model for deserializing all formatting variants."""
 
-    formatting: Union[NumberFormatModel, StringFormatModel, DateFormatModel]  # noqa: UP007
+    formatting: NumberFormatModel | StringFormatModel | DateFormatModel
