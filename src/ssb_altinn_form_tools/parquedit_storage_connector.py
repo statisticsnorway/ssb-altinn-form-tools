@@ -497,7 +497,19 @@ class ParqueditStorageConnector(MetaStorageConnector):
 
         """
         table_name = "enheter"
-        model = [model.model_dump() for model in unit]
+
+        # Need to check for duplicate units
+        periods = [model.iso_period for model in unit]
+        existing_units = self._engine.execute(
+            f"SELECT ident, iso_period FROM {table_name} WHERE iso_period IN ?",
+            (periods,),
+        ).fetchall()
+
+        model = []
+        for item in unit:
+            if (item.ident, item.iso_period) not in existing_units:
+                model.append(item.model_dump())
+
         self._insert(model, table_name)
 
     @override
@@ -508,10 +520,19 @@ class ParqueditStorageConnector(MetaStorageConnector):
             units: Unit key-value attributes to persist.
         """
         table_name = "enhetsinfo"
+
+        periods = [model.iso_period for model in units]
+        existing_units = self._engine.execute(
+            f"SELECT ident, iso_period FROM {table_name} WHERE iso_period IN ?",
+            (periods,),
+        ).fetchall()
+
+        # Need to check for duplicate unit info
         unit_info: list[dict[str, Any]] = []
         for item in units:
-            model = item.model_dump()
-            unit_info.append(model)
+            if (item.ident, item.iso_period) not in existing_units:
+                unit_info.append(item.model_dump())
+
         self._insert(unit_info, table_name)
 
     @override

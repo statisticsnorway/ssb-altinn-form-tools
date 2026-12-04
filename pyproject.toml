@@ -16,14 +16,16 @@ classifiers = [
 
 dependencies = [
   "alembic>=1.20.0",
+  "duckdb-engine>=0.17.0",
   "pandas-stubs>=3.0.5.260730,<4.0.0.0",
   "pendulum>=3.2.0",
+  "psycopg[binary]>=3.3.6",
   "pydantic>=2.12.5,<3.0.0",
   "pytz>=2026.2",
   "requests>=2.32.5",
   # "click>=8.0.1",
   "sqlalchemy>=2.0.46",
-  "ssb-parquedit==0.0.11",
+  #"ssb-parquedit==0.0.11",
   "types-requests>=2.33.0.20260712",
   "types-xmltodict>=1.0.1.20260518,<2.0.0.0",
   "xmltodict>=1.0.3,<2.0.0",
@@ -39,6 +41,13 @@ repository = "https://github.com/statisticsnorway/ssb-altinn-form-tools"
 parquedit = [
   "ssb-parquedit>=0.0.11",
 ]
+quack = [
+  "duckdb>=2.0.1",
+  "duckdb-core-ext-httpfs==2.0.1",
+  "duckdb-core-ext-quack==2.0.1",
+  "duckdb-engine>=0.17.0",
+]
+
 sqlalchemy = []
 
 [dependency-groups]
@@ -189,3 +198,9 @@ classmethod-decorators = ["classmethod", "validator", "root_validator", "pydanti
 
 [tool.uv]
 exclude-newer = "7 days"
+conflicts = [
+    [
+        { extra = "parquedit" },
+        { extra = "quack" },
+    ],
+]

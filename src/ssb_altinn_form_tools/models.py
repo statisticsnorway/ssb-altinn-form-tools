@@ -13,6 +13,11 @@ from pydantic import model_validator
 from pydantic_core import PydanticCustomError
 
 
+class Base(BaseModel):
+    """Base model for setting global settings."""
+    model_config = ConfigDict(frozen=True)
+
+
 class FormNode(BaseModel):
     """Represents a generic node extracted from a form (XML/JSON).
 
@@ -41,7 +46,7 @@ class FormNode(BaseModel):
         return f"{self.__class__.__name__}(\n" + self.model_dump_json(indent=2) + "\n)"
 
 
-class FormData(FormNode):
+class FormData(FormNode, Base):
     """Represents a single form data entry with contextual identifiers.
 
     Extends :class:`FormNode` by adding form scoping information such as
@@ -88,7 +93,7 @@ class FormData(FormNode):
         return f"{self.__class__.__name__}(\n" + self.model_dump_json(indent=2) + "\n)"
 
 
-class ContactInfo(BaseModel):
+class ContactInfo(Base):
     """Contact information associated with a submitted form.
 
     Field values are mapped from upstream aliases using Pydantic's `Field(validation_alias=...)`.
@@ -129,7 +134,7 @@ class ContactInfo(BaseModel):
         return f"{self.__class__.__name__}(\n" + self.model_dump_json(indent=2) + "\n)"
 
 
-class Unit(BaseModel):
+class Unit(Base):
     """Represents a reporting unit (entity submitting the form).
 
     Attributes:
@@ -147,7 +152,7 @@ class Unit(BaseModel):
         return f"{self.__class__.__name__}(\n" + self.model_dump_json(indent=2) + "\n)"
 
 
-class UnitInfo(BaseModel):
+class UnitInfo(Base):
     """Represents an additional key-value attribute for a unit.
 
     Attributes:
@@ -167,7 +172,7 @@ class UnitInfo(BaseModel):
         return f"{self.__class__.__name__}(\n" + self.model_dump_json(indent=2) + "\n)"
 
 
-class FormReception(BaseModel):
+class FormReception(Base):
     """Reception and submission metadata for a specific form instance.
 
     Configured to validate input using both field names and aliases to support
@@ -289,7 +294,7 @@ class FormReception(BaseModel):
         return f"{self.__class__.__name__}(\n" + self.model_dump_json(indent=2) + "\n)"
 
 
-class FormJsonData(BaseModel):
+class FormJsonData(Base):
     """Lightweight JSON metadata accompanying a form file.
 
     Attributes:
@@ -307,7 +312,7 @@ class FormJsonData(BaseModel):
         return f"{self.__class__.__name__}(\n" + self.model_dump_json(indent=2) + "\n)"
 
 
-class ExtractedForm(BaseModel):
+class ExtractedForm(Base):
     """Aggregates all structured sections extracted for a form instance.
 
     Attributes:
@@ -329,7 +334,7 @@ class ExtractedForm(BaseModel):
         return f"{self.__class__.__name__}(\n" + self.model_dump_json(indent=2) + "\n)"
 
 
-class OptionNodes(BaseModel):
+class OptionNodes(Base):
     """Model for represention what options_id nodes should map to."""
 
     iso_period: str
@@ -338,7 +343,7 @@ class OptionNodes(BaseModel):
     node_list: set[str]
 
 
-class OptionModel(BaseModel):
+class OptionModel(Base):
     """Model representing an option."""
 
     value: str
@@ -349,7 +354,7 @@ class OptionModel(BaseModel):
         return self.value.__hash__()
 
 
-class OptionMetadataModel(BaseModel):
+class OptionMetadataModel(Base):
     """Model representing options metadata collected from Altinn api."""
 
     iso_period: str

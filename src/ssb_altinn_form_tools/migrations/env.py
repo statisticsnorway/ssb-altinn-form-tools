@@ -1,9 +1,40 @@
 from logging.config import fileConfig
 
 from alembic import context
+from alembic.ddl.impl import DefaultImpl
+from sqlalchemy import engine_from_config, text
+from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.engine import Engine
 
+import re
+from sqlalchemy import event
+
+def _inline_duckdb_params(conn, cursor, statement, parameters, context, executemany):
+    if parameters and not executemany:
+        def replace_param(match):
+            idx = int(match.group(1)) - 1
+            val = parameters[idx]
+            if val is None:
+                return "NULL"
+            if isinstance(val, str):
+                escaped = val.replace("'", "''")
+                return f"'{escaped}'"
+            if isinstance(val, bool):
+                return "TRUE" if val else "FALSE"
+            return str(val)
+
+        statement = re.sub(r"\$(\d+)", replace_param, statement)
+        parameters = None
+    return statement, parameters
+
+class AlembicDuckDBImpl(DefaultImpl):
+    """Alembic implementation for DuckDB."""
+
+    __dialect__ = "duckdb"
+
+
+VERSION_TABLE = "form_tools_schema_version_alembic"
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
@@ -17,7 +48,9 @@ if config.config_file_name is not None:
 # for 'autogenerate' support
 # from myapp import mymodel
 # target_metadata = mymodel.Base.metadata
-target_metadata = None
+from ssb_altinn_form_tools.schema import Base
+
+target_metadata = Base.metadata
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
@@ -43,6 +76,7 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
+        version_table=VERSION_TABLE,
     )
 
     with context.begin_transaction():
@@ -59,20 +93,34 @@ def run_migrations_online() -> None:
 
     # Fall back if no engine/connection was provided programmatically
     if connectable is None:
-        # If fallback configuration is used, type checkers will know it's handled here
-        raise RuntimeError(
-            "No engine or connection provided to Alembic context attributes."
+        connectable = engine_from_config(
+            config.get_section(config.config_ini_section, {}),
+            prefix="sqlalchemy.",
+            poolclass=pool.NullPool,
         )
 
+    target_engine = connectable.engine if isinstance(connectable, Connection) else connectable
+    event.listen(target_engine, "before_cursor_execute", _inline_duckdb_params, retval=True)
     # Cast or narrow the type cleanly for the context configuration step
-    if isinstance(connectable, Engine):
-        with connectable.connect() as connection:
-            context.configure(connection=connection, target_metadata=target_metadata)
-            with context.begin_transaction():
-                context.run_migrations()
+    if isinstance(connectable, Connection):
+        context.configure(
+            connection=connectable,
+            target_metadata=target_metadata,
+            version_table=VERSION_TABLE,
+            render_as_batch=True,
+        )
+        print(
+            connectable.execute(text("select current_schema()")).fetchall()
+        )
+        context.run_migrations()
     else:
         # At this point, the type checker accurately narrows 'connectable' to Connection
-        context.configure(connection=connectable, target_metadata=target_metadata)
+        context.configure(
+            connection=connectable,
+            target_metadata=target_metadata,
+            version_table=VERSION_TABLE,
+            render_as_batch=True,
+        )
         with context.begin_transaction():
             context.run_migrations()
 

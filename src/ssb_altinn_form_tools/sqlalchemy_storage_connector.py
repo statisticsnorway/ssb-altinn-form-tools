@@ -1,9 +1,18 @@
 import logging
+from collections.abc import Sequence
+from typing import Any
 from typing import override
 
+from sqlalchemy import Connection, UniqueConstraint
+from sqlalchemy import Dialect
 from sqlalchemy import Engine
+from sqlalchemy import Insert
 from sqlalchemy import select
+from sqlalchemy import text
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
+from sqlalchemy.schema import CreateSchema
+from sqlalchemy.sql._typing import _DMLTableArgument
 
 from .meta_storage_connector import MetaStorageConnector
 from .models import ContactInfo
@@ -34,7 +43,7 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
     and to enforce idempotency by checking whether a form reference already exists.
     """
 
-    def __init__(self, engine: Engine) -> None:
+    def __init__(self, engine: Engine, kortnavn: str) -> None:
         """Initializes the connector with a SQLAlchemy engine.
 
         Args:
@@ -44,7 +53,21 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
             The session is created on demand when a transaction is started via
             ``begin_transaction``.
         """
-        self._engine: Engine = engine
+        self._kortnavn = kortnavn
+        with engine.begin() as conn:
+            conn.execute(text(f"CREATE SCHEMA IF NOT EXISTS {self._kortnavn}"))
+            #conn.execute(text(f"USE {kortnavn}"))
+
+        with engine.connect() as conn:
+            print(conn.execute(text("show schemas")).fetchall())
+
+        self._engine: Engine = engine.execution_options(
+            schema_translate_map={None: self._kortnavn}
+        )
+
+        with self._engine.connect() as conn:
+            print(conn.execute(text("SELECT * FROM duckdb_sequences()")).fetchall())
+
         self._session: Session | None = None
 
     @override
@@ -54,8 +77,11 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
         Creates a new SQLAlchemy ``Session`` bound to the configured engine and
         begins a transaction context.
         """
+        if self._session is not None:
+            logger.warning(
+                "Overwriting an existing session an discarding the transacation."
+            )
         self._session = Session(bind=self._engine)
-        _ = self._get_session().begin()
 
     def _get_session(self) -> Session:
         """Returns the active session or raises if not started.
@@ -67,18 +93,20 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
             RuntimeError: If a transaction has not been started (session is None).
         """
         if self._session is None:
-            raise RuntimeError("Session is not started")
+            self._session = Session(bind=self._engine)
         return self._session
 
     @override
     def rollback(self) -> None:
         """Rolls back the current transaction."""
         self._get_session().rollback()
+        self._session = None
 
     @override
     def commit(self) -> None:
         """Commits the current transaction."""
         self._get_session().commit()
+        self._session = None
 
     @override
     def create_tables_if_not_exists(self) -> None:
@@ -88,7 +116,7 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
             Uses SQLAlchemy metadata reflection to create tables defined in
             ``.schema.Base``. This operation is idempotent.
         """
-        Base.metadata.create_all(self._engine)
+        # Base.metadata.create_all(self._engine)
         self._run_migrations(self._engine)
 
     def _run_migrations(self, engine: Engine):
@@ -98,20 +126,26 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
         from alembic.config import Config
 
         # Locate your bundled alembic.ini
-        package_dir = Path(__file__).parent
+        package_dir = Path(__file__).parent.parent.parent
         alembic_cfg_path = package_dir / "alembic.ini"
         alembic_cfg = Config(str(alembic_cfg_path))
 
-        # Inject your existing SQLAlchemy engine instance into Alembic's config attributes
-        alembic_cfg.attributes["connection"] = engine
+        migrations_dir = package_dir / "src/ssb_altinn_form_tools/migrations"
+        alembic_cfg.set_main_option("script_location", str(migrations_dir))
 
-        # Run the upgrade to head
-        try:
+        # Inject your existing SQLAlchemy engine instance into Alembic's config attributes
+        with engine.begin() as conn:
+            conn.execute(text(f"CREATE SCHEMA IF NOT EXISTS {self._kortnavn}"))
+            alembic_cfg.attributes["connection"] = conn
             command.upgrade(alembic_cfg, "head")
-            logger.debug("Alembic completed migrations sucessfully")
-        except Exception as e:
-            logger.error(f"Migrations encountered an error: {e}")
-            raise e
+
+            # Run the upgrade to head
+            try:
+                command.upgrade(alembic_cfg, "head")
+                logger.debug("Alembic completed migrations sucessfully")
+            except Exception as e:
+                logger.error(f"Migrations encountered an error: {e}")
+                raise e
 
     @override
     def validate_form_is_new(self, form_reference: str) -> bool:
@@ -129,7 +163,11 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
         """
         stmt = select(SkjemaMottak).filter(SkjemaMottak.refnr == form_reference)
         conn = self._engine.connect()
-        result = conn.execute(stmt).first()
+        compiled_sql = str(
+            stmt.compile(dialect=conn.dialect, compile_kwargs={"literal_binds": True})
+        )
+        result = conn.execute(text(compiled_sql)).first()
+        # result = conn.execute(stmt).first()
         return result is None
 
     @override
@@ -140,8 +178,26 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
             stmt = stmt.filter(OrmOptionNodes.iso_period == iso_period)
 
         conn = self._engine.connect()
-        result = conn.execute(stmt).first()
+        compiled_sql = str(
+            stmt.compile(dialect=conn.dialect, compile_kwargs={"literal_binds": True})
+        )
+        result = conn.execute(text(compiled_sql)).first()
+        # result = conn.execute(stmt).first()
         return result is not None
+
+    def _exec_insert(
+        self,
+        model: _DMLTableArgument,
+        data: Sequence[Any] | dict[str, Any],
+        dialect: Dialect,
+        session: Session,
+    ):
+
+        stmt = insert(model).values(data).on_conflict_do_nothing()
+        compiled_sql = str(
+            stmt.compile(dialect=dialect, compile_kwargs={"literal_binds": True})
+        )
+        session.execute(text(compiled_sql))
 
     @override
     def insert_contact_info(self, contact_info: list[ContactInfo]) -> None:
@@ -153,7 +209,8 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
         Side Effects:
             Adds a new ``kontaktinfo`` ORM instance to the current session.
         """
-        forms: list[KontaktInfo] = []
+        session = self._get_session()
+        engine = session.get_bind()
         for form in contact_info:
             model = KontaktInfo(
                 iso_period=form.iso_period,
@@ -167,8 +224,8 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
                 kommentar_kontaktinfo=form.kommentar_kontaktinfo,
                 kommentar_krevende=form.kommentar_krevende,
             )
-            forms.append(model)
-        self._get_session().add_all(forms)
+            self._exec_insert(KontaktInfo, model.to_dict(), engine.dialect, session)
+        session.flush()
 
     @override
     def insert_form_data(self, form_data: list[FormData]) -> None:
@@ -180,7 +237,8 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
         Side Effects:
             Adds multiple ``skjemadata`` ORM instances to the current session.
         """
-        models: list[Skjemadata] = []
+        session = self._get_session()
+        engine = session.get_bind()
         for node in form_data:
             node_data = Skjemadata(
                 iso_period=node.iso_period,
@@ -194,13 +252,15 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
                 indeks=node.indeks,
                 alias=node.alias,
             )
-            models.append(node_data)
-        self._get_session().add_all(models)
+            self._exec_insert(Skjemadata, node_data.to_dict(), engine.dialect, session)
+
+        session.flush()
 
     @override
     def insert_form_data_unedited(self, form_data: list[FormData]) -> None:
         """Same as skjemadata, but should not be edited."""
-        models: list[SkjemadataUnedited] = []
+        session = self._get_session()
+        engine = session.get_bind()
         for node in form_data:
             node_data = SkjemadataUnedited(
                 iso_period=node.iso_period,
@@ -214,8 +274,11 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
                 indeks=node.indeks,
                 alias=node.alias,
             )
-            models.append(node_data)
-        self._get_session().add_all(models)
+            self._exec_insert(
+                SkjemadataUnedited, node_data.to_dict(), engine.dialect, session
+            )
+
+        session.flush()
 
     @override
     def insert_form_reception(self, form_reciept: list[FormReception]) -> None:
@@ -228,7 +291,8 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
         Side Effects:
             Adds a new ``skjemamottak`` ORM instance to the current session.
         """
-        forms: list[SkjemaMottak] = []
+        session = self._get_session()
+        engine = session.get_bind()
         for form in form_reciept:
             model = SkjemaMottak(
                 iso_period=form.iso_period,
@@ -243,8 +307,10 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
                 status=form.status,
                 aktiv=form.aktiv,
             )
-            forms.append(model)
-        self._get_session().add_all(forms)
+
+            self._exec_insert(SkjemaMottak, model.to_dict(), engine.dialect, session)
+
+        session.flush()
 
     @override
     def insert_unit(self, unit: list[Unit]) -> None:
@@ -256,15 +322,19 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
         Side Effects:
             Adds a new ``enheter`` ORM instance to the current session.
         """
-        forms: list[Enheter] = []
+        session = self._get_session()
+
+        engine = session.get_bind()
         for form in unit:
             model = Enheter(
                 iso_period=form.iso_period,
                 ident=form.ident,
                 skjema=form.skjema,
             )
-            forms.append(model)
-        self._get_session().add_all(forms)
+
+            self._exec_insert(Enheter, model.to_dict(), engine.dialect, session)
+
+        session.flush()
 
     @override
     def insert_unit_info(self, units: list[UnitInfo]) -> None:
@@ -276,7 +346,9 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
         Side Effects:
             Adds multiple ``enhetsinfo`` ORM instances to the current session.
         """
-        unit_info: list[EnhetsInfo] = []
+        session = self._get_session()
+        engine = session.get_bind()
+
         for item in units:
             model = EnhetsInfo(
                 iso_period=item.iso_period,
@@ -284,13 +356,16 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
                 variable=item.variable,
                 verdi=item.verdi,
             )
-            unit_info.append(model)
-        self._get_session().add_all(unit_info)
+            self._exec_insert(EnhetsInfo, model.to_dict(), engine.dialect, session)
+
+        session.flush()
 
     @override
     def insert_option_list(self, models: list[OptionMetadataModel]) -> None:
         """Method for inserting options lists into the table."""
-        models_to_insert: list[OptionsLists] = []
+        # models_to_insert: list[OptionsLists] = []
+        session = self._get_session()
+        engine = session.get_bind()
         for model in models:
             for option in model.options:
                 orm_model = OptionsLists(
@@ -300,13 +375,20 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
                     label=option.label,
                     value=option.value,
                 )
-                models_to_insert.append(orm_model)
-        self._get_session().add_all(models_to_insert)
+                # models_to_insert.append(orm_model)
+                self._exec_insert(
+                    OptionsLists, orm_model.to_dict(), engine.dialect, session
+                )
+        # session = self._get_session()
+        # session.add_all(models_to_insert)
+        session.flush()
 
     @override
     def insert_option_node(self, models: list[OptionNodes]) -> None:
         """Method for inserting options node into the table."""
-        models_to_insert: list[OrmOptionNodes] = []
+        # models_to_insert: list[OrmOptionNodes] = []
+        session = self._get_session()
+        engine = session.get_bind()
         for model in models:
             for node in model.node_list:
                 orm_model = OrmOptionNodes(
@@ -315,5 +397,10 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
                     iso_period=model.iso_period,
                     skjema=model.skjema,
                 )
-                models_to_insert.append(orm_model)
-        self._get_session().add_all(models_to_insert)
+                self._exec_insert(
+                    OrmOptionNodes, orm_model.to_dict(), engine.dialect, session
+                )
+                # models_to_insert.append(orm_model)
+        # session = self._get_session()
+        # session.add_all(models_to_insert)
+        session.flush()

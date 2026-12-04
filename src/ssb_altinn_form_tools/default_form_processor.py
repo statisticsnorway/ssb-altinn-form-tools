@@ -223,9 +223,6 @@ class DefaultFormProcessor(MetaFormProcessor):
 
         self._connector.begin_transaction()
         try:
-            self._connector.insert_contact_info(
-                [form.contact_info for form in new_forms]
-            )
             form_data = []
             unit_info = []
             periods = []
@@ -233,15 +230,24 @@ class DefaultFormProcessor(MetaFormProcessor):
                 form_data.extend(form_to_insert.form_data)
                 unit_info.extend(form_to_insert.unit_info)
                 periods.append(form_to_insert.reception.iso_period)
-            self._connector.insert_form_data(form_data)
-            self._connector.insert_form_data_unedited(form_data)
+
+            self._connector.insert_unit(
+                list(set([form_to_insert.unit for form_to_insert in new_forms]))
+            )
+
+            self._connector.insert_unit_info(list(set(unit_info)))
+
             self._connector.insert_form_reception(
                 [form_to_insert.reception for form_to_insert in new_forms]
             )
-            self._connector.insert_unit(
-                [form_to_insert.unit for form_to_insert in new_forms]
+
+            self._connector.insert_contact_info(
+                [form.contact_info for form in new_forms]
             )
-            self._connector.insert_unit_info(unit_info)
+
+            self._connector.insert_form_data(form_data)
+
+            self._connector.insert_form_data_unedited(form_data)
 
             for period in set(periods):
                 options_exists = self._connector.validate_options_exists(
