@@ -1,9 +1,10 @@
 import datetime
-from collections.abc import Iterator
 import socket
+from collections.abc import Iterator
 
 import pytest
-from sqlalchemy import Engine, StaticPool
+from sqlalchemy import Engine
+from sqlalchemy import StaticPool
 from sqlalchemy import create_engine
 from sqlalchemy import select
 
@@ -27,10 +28,10 @@ from ssb_altinn_form_tools.sqlalchemy_storage_connector import (
     SqlAlchemyStorageConnector,
 )
 
-UNIT_INFO = UnitInfo(iso_period="2026", ident="test", variable="var", verdi="verd")
-UNIT = Unit(iso_period="2026", ident="test", skjema="testskjema")
+UNIT_INFO = UnitInfo(iso_periode="2026", ident="test", variabel="var", verdi="verd")
+UNIT = Unit(iso_periode="2026", ident="test", skjema="testskjema")
 CONTACT_INFO = ContactInfo(
-    iso_period="2026", ident="test", skjema="testskjema", refnr="test_ref"
+    iso_periode="2026", ident="test", skjema="testskjema", refnr="test_ref"
 )
 FORM_RECEPTION = FormReception.model_validate(
     dict(
@@ -51,7 +52,7 @@ FORM_RECEPTION = FormReception.model_validate(
 )
 
 FORM_DATA = FormData(
-    iso_period="2026",
+    iso_periode="2026",
     ident="test",
     skjema="testskjema",
     refnr="test_ref",
@@ -71,11 +72,15 @@ def quack_server():
     """Starts an in-memory DuckDB Quack server on a free localhost port."""
     import duckdb
     import duckdb_core_ext_httpfs
+
     port = _get_free_port()
     uri = f"quack:localhost:{port}"
     token = "pytest_secret_token"
 
-    server_con = duckdb.connect(":memory:", config={"extension_directories": [duckdb_core_ext_httpfs.get_extensions_dir()]})
+    server_con = duckdb.connect(
+        ":memory:",
+        config={"extension_directories": [duckdb_core_ext_httpfs.get_extensions_dir()]},
+    )
     server_con.execute("INSTALL quack; LOAD quack;")
     server_con.execute(f"CALL quack_serve('{uri}', token = '{token}');")
 
@@ -90,33 +95,38 @@ def quack_server():
 
 
 @pytest.fixture(
-    params=[
-        "quack"
-    ],
+    params=["quack"],
     scope="function",
     name="quack",
 )
 def sqlite_session(
-    request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory, quack_server
+    request: pytest.FixtureRequest,
+    tmp_path_factory: pytest.TempPathFactory,
+    quack_server,
 ) -> Iterator[Engine]:
     import duckdb
     import duckdb_core_ext_httpfs
     import duckdb_engine
-    #import duckdb_core_ext_quack
+    # import duckdb_core_ext_quack
 
-    con = duckdb.connect(config={"extension_directories": [duckdb_core_ext_httpfs.get_extensions_dir()]})
+    con = duckdb.connect(
+        config={"extension_directories": [duckdb_core_ext_httpfs.get_extensions_dir()]}
+    )
     con.execute("LOAD httpfs; LOAD quack")
     con.execute(
         f"ATTACH '{quack_server['uri']}' AS remote (TOKEN '{quack_server['token']}');"
     )
     con.execute("CONNECT remote;")
-    #con.execute("USE remote;")
-    #alch_conn = duckdb_engine.ConnectionWrapper(con)
-    yield create_engine("duckdb://", creator=lambda x: duckdb_engine.ConnectionWrapper(con), poolclass=StaticPool)
+    # con.execute("USE remote;")
+    # alch_conn = duckdb_engine.ConnectionWrapper(con)
+    yield create_engine(
+        "duckdb://",
+        creator=lambda x: duckdb_engine.ConnectionWrapper(con),
+        poolclass=StaticPool,
+    )
 
-    #con.execute("DISCONNECT;")
+    # con.execute("DISCONNECT;")
     con.close()
-
 
 
 @pytest.fixture(scope="function")
@@ -136,7 +146,14 @@ def test_parquedit_conn(quack: Engine) -> None:
 
 
 def test_duckdb_conn(connector_with_schema: SqlAlchemyStorageConnector) -> None:
-    result = connector_with_schema._get_session().execute(select(Skjemadata), execution_options={"schema_translate_map": {None: "test"}}).fetchall()
+    result = (
+        connector_with_schema._get_session()
+        .execute(
+            select(Skjemadata),
+            execution_options={"schema_translate_map": {None: "test"}},
+        )
+        .fetchall()
+    )
     assert result is not None
 
 
@@ -262,7 +279,7 @@ def test_insert_option_list(connector_with_schema: SqlAlchemyStorageConnector) -
     assert len(res) == 0
 
     test_unit = OptionNodes(
-        iso_period="2026",
+        iso_periode="2026",
         skjema="testskjema",
         node_list=set(["node_1"]),
         option_id="opsjons_id",
@@ -272,7 +289,7 @@ def test_insert_option_list(connector_with_schema: SqlAlchemyStorageConnector) -
     connector_with_schema.commit()
 
     test_unit = OptionMetadataModel(
-        iso_period="2026",
+        iso_periode="2026",
         skjema="testskjema",
         options=[OptionModel(value="test_val", label="test_label")],
         options_id="opsjons_id",
@@ -286,11 +303,11 @@ def test_insert_option_list(connector_with_schema: SqlAlchemyStorageConnector) -
     model: OptionsLists = res[0][0]
 
     assert len(res) == 1
-    assert model.iso_period == test_unit.iso_period  # pyright: ignore
+    assert model.iso_periode == test_unit.iso_periode  # pyright: ignore
     assert model.skjema == test_unit.skjema  # pyright: ignore
-    assert model.label == next(iter(test_unit.options)).label  # pyright: ignore
-    assert model.value == next(iter(test_unit.options)).value  # pyright: ignore
-    assert model.options_id == test_unit.options_id  # pyright: ignore
+    assert model.visningsnavn == next(iter(test_unit.options)).label  # pyright: ignore
+    assert model.verdi == next(iter(test_unit.options)).value  # pyright: ignore
+    assert model.svaralternativ_id == test_unit.options_id  # pyright: ignore
 
 
 def test_insert_option_nodes(connector_with_schema: SqlAlchemyStorageConnector) -> None:
@@ -302,7 +319,7 @@ def test_insert_option_nodes(connector_with_schema: SqlAlchemyStorageConnector) 
 
     connector_with_schema.begin_transaction()
     test_unit = OptionNodes(
-        iso_period="2026",
+        iso_periode="2026",
         skjema="testskjema",
         node_list=set(["node_1"]),
         option_id="opsjons_id",
@@ -317,7 +334,7 @@ def test_insert_option_nodes(connector_with_schema: SqlAlchemyStorageConnector) 
     model: OrmOptionNodes = res[0][0]
 
     assert len(res) == 1
-    assert model.iso_period == test_unit.iso_period  # pyright: ignore
+    assert model.iso_periode == test_unit.iso_periode  # pyright: ignore
     assert model.skjema == test_unit.skjema  # pyright: ignore
-    assert model.node_name == next(iter(test_unit.node_list))  # pyright: ignore
-    assert model.options_id == test_unit.option_id  # pyright: ignore
+    assert model.node_navn == next(iter(test_unit.node_list))  # pyright: ignore
+    assert model.svaralternativ_id == test_unit.option_id  # pyright: ignore

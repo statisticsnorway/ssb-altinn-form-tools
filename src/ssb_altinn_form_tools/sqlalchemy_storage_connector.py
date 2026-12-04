@@ -226,11 +226,11 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
         return result is None
 
     @override
-    def validate_options_exists(self, skjema: str, iso_period: str | None) -> bool:
+    def validate_options_exists(self, skjema: str, iso_periode: str | None) -> bool:
         """Method to check if options have already been inserted for the period."""
         stmt = select(OrmOptionNodes).filter(OrmOptionNodes.skjema == skjema)
-        if iso_period:
-            stmt = stmt.filter(OrmOptionNodes.iso_period == iso_period)
+        if iso_periode:
+            stmt = stmt.filter(OrmOptionNodes.iso_periode == iso_periode)
 
         result = self._get_session().execute(stmt).first()
         return result is not None
@@ -260,7 +260,7 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
         engine = session.get_bind()
         for form in contact_info:
             model = KontaktInfo(
-                iso_period=form.iso_period,
+                iso_periode=form.iso_periode,
                 skjema=form.skjema,
                 ident=form.ident,
                 refnr=form.refnr,
@@ -288,7 +288,7 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
         engine = session.get_bind()
         for node in form_data:
             node_data = Skjemadata(
-                iso_period=node.iso_period,
+                iso_periode=node.iso_periode,
                 skjema=node.skjema,
                 ident=node.ident,
                 refnr=node.refnr,
@@ -310,7 +310,7 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
         engine = session.get_bind()
         for node in form_data:
             node_data = SkjemadataUnedited(
-                iso_period=node.iso_period,
+                iso_periode=node.iso_periode,
                 skjema=node.skjema,
                 ident=node.ident,
                 refnr=node.refnr,
@@ -342,9 +342,9 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
         engine = session.get_bind()
         for form in form_reciept:
             model = SkjemaMottak(
-                iso_period=form.iso_period,
-                start_date=form.start_date,
-                end_date=form.end_date,
+                iso_periode=form.iso_periode,
+                start_dato=form.start_dato,
+                slutt_dato=form.slutt_dato,
                 skjema=form.skjema,
                 skjema_versjon=form.skjema_versjon,
                 ident=form.ident,
@@ -374,7 +374,7 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
         engine = session.get_bind()
         for form in unit:
             model = Enheter(
-                iso_period=form.iso_period,
+                iso_periode=form.iso_periode,
                 ident=form.ident,
                 skjema=form.skjema,
             )
@@ -398,9 +398,9 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
 
         for item in units:
             model = EnhetsInfo(
-                iso_period=item.iso_period,
+                iso_periode=item.iso_periode,
                 ident=item.ident,
-                variable=item.variable,
+                variabel=item.variabel,
                 verdi=item.verdi,
             )
             self._exec_insert(EnhetsInfo, model.to_dict(), engine.dialect, session)
@@ -416,11 +416,11 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
         for model in models:
             for option in model.options:
                 orm_model = OptionsLists(
-                    iso_period=model.iso_period,
+                    iso_periode=model.iso_periode,
                     skjema=model.skjema,
-                    options_id=model.options_id,
-                    label=option.label,
-                    value=option.value,
+                    svaralternativ_id=model.options_id,
+                    visningsnavn=option.label,
+                    verdi=option.value,
                 )
                 # models_to_insert.append(orm_model)
                 self._exec_insert(
@@ -439,9 +439,9 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
         for model in models:
             for node in model.node_list:
                 orm_model = OrmOptionNodes(
-                    options_id=model.option_id,
-                    node_name=node,
-                    iso_period=model.iso_period,
+                    svaralternativ_id=model.option_id,
+                    node_navn=node,
+                    iso_periode=model.iso_periode,
                     skjema=model.skjema,
                 )
                 self._exec_insert(
