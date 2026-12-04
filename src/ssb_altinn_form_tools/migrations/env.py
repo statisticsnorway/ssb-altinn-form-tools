@@ -7,6 +7,7 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.engine import Engine
 
+import datetime
 import re
 from sqlalchemy import event
 
@@ -20,6 +21,8 @@ def _inline_duckdb_params(conn, cursor, statement, parameters, context, executem
             if isinstance(val, str):
                 escaped = val.replace("'", "''")
                 return f"'{escaped}'"
+            if isinstance(val, (datetime.datetime, datetime.date)):
+                return f"'{val.isoformat()}'"
             if isinstance(val, bool):
                 return "TRUE" if val else "FALSE"
             return str(val)
@@ -101,16 +104,16 @@ def run_migrations_online() -> None:
 
     target_engine = connectable.engine if isinstance(connectable, Connection) else connectable
     event.listen(target_engine, "before_cursor_execute", _inline_duckdb_params, retval=True)
+    schema: str | None = context.config.attributes.get("schema")
+
     # Cast or narrow the type cleanly for the context configuration step
     if isinstance(connectable, Connection):
         context.configure(
             connection=connectable,
             target_metadata=target_metadata,
             version_table=VERSION_TABLE,
+            version_table_schema=schema,
             render_as_batch=True,
-        )
-        print(
-            connectable.execute(text("select current_schema()")).fetchall()
         )
         context.run_migrations()
     else:
@@ -119,6 +122,7 @@ def run_migrations_online() -> None:
             connection=connectable,
             target_metadata=target_metadata,
             version_table=VERSION_TABLE,
+            version_table_schema=schema,
             render_as_batch=True,
         )
         with context.begin_transaction():

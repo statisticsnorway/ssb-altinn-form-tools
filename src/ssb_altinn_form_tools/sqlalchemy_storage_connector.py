@@ -1,4 +1,6 @@
+import datetime
 import logging
+import re
 from collections.abc import Sequence
 from typing import Any
 from typing import override
@@ -7,6 +9,7 @@ from sqlalchemy import Connection, UniqueConstraint
 from sqlalchemy import Dialect
 from sqlalchemy import Engine
 from sqlalchemy import Insert
+from sqlalchemy import event
 from sqlalchemy import select
 from sqlalchemy import text
 from sqlalchemy.dialects.postgresql import insert
@@ -35,6 +38,43 @@ from .schema import SkjemaMottak
 logger = logging.getLogger(__name__)
 
 
+def _inline_duckdb_params(
+    conn: Any,
+    cursor: Any,
+    statement: str,
+    parameters: Any,
+    context: Any,
+    executemany: bool,
+) -> tuple[str, Any]:
+    if parameters and not executemany:
+
+        def replace_param(match: re.Match[str]) -> str:
+            idx = int(match.group(1)) - 1
+            val = parameters[idx]
+            if val is None:
+                return "NULL"
+            if isinstance(val, str):
+                escaped = val.replace("'", "''")
+                return f"'{escaped}'"
+            if isinstance(val, (datetime.datetime, datetime.date)):
+                return f"'{val.isoformat()}'"
+            if isinstance(val, bool):
+                return "TRUE" if val else "FALSE"
+            return str(val)
+
+        statement = re.sub(r"\$(\d+)", replace_param, statement)
+        parameters = None
+    return statement, parameters
+
+
+def _do_duckdb_commit(dbapi_connection: Any) -> None:
+    try:
+        dbapi_connection.execute("COMMIT")
+    except Exception as e:
+        if "no transaction is active" not in str(e):
+            raise
+
+
 class SqlAlchemyStorageConnector(MetaStorageConnector):
     """SQLAlchemy-based storage connector implementing MetaStorageConnector.
 
@@ -48,25 +88,39 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
 
         Args:
             engine: A configured SQLAlchemy engine instance.
+            kortnavn: Schema name for the statistical product.
 
         Notes:
             The session is created on demand when a transaction is started via
             ``begin_transaction``.
         """
         self._kortnavn = kortnavn
+        if engine.dialect.name == "duckdb":
+            # When DuckDB is connected to a remote Quack server (`CONNECT remote`),
+            # calling the C-API `con.commit()` only commits locally and does not forward
+            # `COMMIT` to the remote server. Executing `"COMMIT"` as SQL ensures the
+            # transaction is committed on the remote Quack server as well.
+            engine.dialect.do_commit = _do_duckdb_commit  # type: ignore[method-assign]
+            # Quack's `CONNECT` mode does not support parameterized prepared statements
+            # (e.g. `$1`, `$2`). By inlining parameter values in `before_cursor_execute`,
+            # SQLAlchemy can compile statements normally (preserving `schema_translate_map`
+            # for dynamic `kortnavn` schemas) before sending plain SQL text to DuckDB.
+            if not event.contains(
+                engine, "before_cursor_execute", _inline_duckdb_params
+            ):
+                event.listen(
+                    engine,
+                    "before_cursor_execute",
+                    _inline_duckdb_params,
+                    retval=True,
+                )
+
         with engine.begin() as conn:
             conn.execute(text(f"CREATE SCHEMA IF NOT EXISTS {self._kortnavn}"))
-            #conn.execute(text(f"USE {kortnavn}"))
-
-        with engine.connect() as conn:
-            print(conn.execute(text("show schemas")).fetchall())
 
         self._engine: Engine = engine.execution_options(
             schema_translate_map={None: self._kortnavn}
         )
-
-        with self._engine.connect() as conn:
-            print(conn.execute(text("SELECT * FROM duckdb_sequences()")).fetchall())
 
         self._session: Session | None = None
 
@@ -81,6 +135,7 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
             logger.warning(
                 "Overwriting an existing session an discarding the transacation."
             )
+            self._session.close()
         self._session = Session(bind=self._engine)
 
     def _get_session(self) -> Session:
@@ -99,13 +154,17 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
     @override
     def rollback(self) -> None:
         """Rolls back the current transaction."""
-        self._get_session().rollback()
+        session = self._get_session()
+        session.rollback()
+        session.close()
         self._session = None
 
     @override
     def commit(self) -> None:
         """Commits the current transaction."""
-        self._get_session().commit()
+        session = self._get_session()
+        session.commit()
+        session.close()
         self._session = None
 
     @override
@@ -136,8 +195,9 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
         # Inject your existing SQLAlchemy engine instance into Alembic's config attributes
         with engine.begin() as conn:
             conn.execute(text(f"CREATE SCHEMA IF NOT EXISTS {self._kortnavn}"))
+            conn.execute(text(f"USE {self._kortnavn}"))
             alembic_cfg.attributes["connection"] = conn
-            command.upgrade(alembic_cfg, "head")
+            alembic_cfg.attributes["schema"] = self._kortnavn
 
             # Run the upgrade to head
             try:
@@ -162,12 +222,7 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
             whether any row exists with the same reference number.
         """
         stmt = select(SkjemaMottak).filter(SkjemaMottak.refnr == form_reference)
-        conn = self._engine.connect()
-        compiled_sql = str(
-            stmt.compile(dialect=conn.dialect, compile_kwargs={"literal_binds": True})
-        )
-        result = conn.execute(text(compiled_sql)).first()
-        # result = conn.execute(stmt).first()
+        result = self._get_session().execute(stmt).first()
         return result is None
 
     @override
@@ -177,12 +232,7 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
         if iso_period:
             stmt = stmt.filter(OrmOptionNodes.iso_period == iso_period)
 
-        conn = self._engine.connect()
-        compiled_sql = str(
-            stmt.compile(dialect=conn.dialect, compile_kwargs={"literal_binds": True})
-        )
-        result = conn.execute(text(compiled_sql)).first()
-        # result = conn.execute(stmt).first()
+        result = self._get_session().execute(stmt).first()
         return result is not None
 
     def _exec_insert(
@@ -194,10 +244,7 @@ class SqlAlchemyStorageConnector(MetaStorageConnector):
     ):
 
         stmt = insert(model).values(data).on_conflict_do_nothing()
-        compiled_sql = str(
-            stmt.compile(dialect=dialect, compile_kwargs={"literal_binds": True})
-        )
-        session.execute(text(compiled_sql))
+        session.execute(stmt)
 
     @override
     def insert_contact_info(self, contact_info: list[ContactInfo]) -> None:

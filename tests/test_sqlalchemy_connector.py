@@ -6,7 +6,6 @@ import pytest
 from sqlalchemy import Engine, StaticPool
 from sqlalchemy import create_engine
 from sqlalchemy import select
-from sqlalchemy import text
 
 from ssb_altinn_form_tools.models import ContactInfo
 from ssb_altinn_form_tools.models import FormData
@@ -67,7 +66,7 @@ def _get_free_port() -> int:
         return s.getsockname()[1]
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(name="quack_server")
 def quack_server():
     """Starts an in-memory DuckDB Quack server on a free localhost port."""
     import duckdb
