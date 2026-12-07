@@ -60,7 +60,7 @@ class Enheter(Base):
     ident: Column[str] = Column(String)
     skjema: Column[str] = Column(String)
     __table_args__ = (
-        UniqueConstraint("ident", "iso_period", name="uq_enheter_ident_iso_period"),
+        UniqueConstraint("ident", "iso_periode", name="uq_enheter_ident_iso_periode"),
     )
 
 
@@ -101,9 +101,9 @@ class SkjemaMottak(Base):
     __table_args__ = (
         UniqueConstraint("refnr", name="uq_skjemamottak_refnr"),
         ForeignKeyConstraint(
-            ["ident", "iso_period"],
-            ["enheter.ident", "enheter.iso_period"],
-            name="fk_skjemamottak_ident_iso_period",
+            ["ident", "iso_periode"],
+            ["enheter.ident", "enheter.iso_periode"],
+            name="fk_skjemamottak_ident_iso_periode",
         ),
     )
 
@@ -116,7 +116,7 @@ class KontaktInfo(Base):
 
     Attributes:
         id: Auto-incrementing primary key.
-        iso_period: ISO period associated with the form.
+        iso_periode: ISO period associated with the form.
         skjema: Code or identifier of the form.
         ident: Identifier of the reporting unit.
         refnr: Reference number of the submitted form.
@@ -169,9 +169,9 @@ class EnhetsInfo(Base):
 
     __table_args__ = (
         ForeignKeyConstraint(
-            ["ident", "iso_period"],
-            ["enheter.ident", "enheter.iso_period"],
-            name="fk_enhetsinfo_ident_iso_period",
+            ["ident", "iso_periode"],
+            ["enheter.ident", "enheter.iso_periode"],
+            name="fk_enhetsinfo_ident_iso_periode",
         ),
     )
 
@@ -205,7 +205,7 @@ class Kontroller(Base):
     __table_args__ = (
         UniqueConstraint(
             "skjema",
-            "iso_period",
+            "iso_periode",
             name="uq_kontroller",
         ),
     )
@@ -241,9 +241,9 @@ class KontrollUtslag(Base):
             name="fk_kontrollutslag_refnr",
         ),
         ForeignKeyConstraint(
-            ["skjema", "iso_period"],
-            ["kontroller.skjema", "kontroller.iso_period"],
-            name="fk_kontrollutslag_iso_period_skjema",
+            ["skjema", "iso_periode"],
+            ["kontroller.skjema", "kontroller.iso_periode"],
+            name="fk_kontrollutslag_iso_periode_skjema",
         ),
     )
 
@@ -333,10 +333,10 @@ class OptionNodes(Base):
 
     __table_args__ = (
         UniqueConstraint(
-            "iso_period",
+            "iso_periode",
             "skjema",
-            "options_id",
-            name="uq_optionnodes_skjema_iso_period_options_id",
+            "svaralternativ_id",
+            name="uq_optionnodes_skjema_iso_periode_svaralternativ_id",
         ),
     )
 
@@ -358,15 +358,15 @@ class OptionsLists(Base):
     __tablename__: str = "optionslists"
     iso_periode: Column[str] = Column(String)
     skjema: Column[str] = Column(String)
-    options_id: Column[str] = Column(String)
-    label: Column[str] = Column(String)
-    value: Column[str] = Column(String)
+    svaralternativ_id: Column[str] = Column(String)
+    visningsnavn: Column[str] = Column(String)
+    verdi: Column[str] = Column(String)
 
     __table_args__ = (
         ForeignKeyConstraint(
-            ["iso_period", "skjema", "options_id"],
-            ["optionnodes.iso_period", "optionnodes.skjema", "optionnodes.options_id"],
-            name="fk_optionslist_options_id_skjema_iso_period",
+            ["iso_periode", "skjema", "svaralternativ_id"],
+            ["optionnodes.iso_periode", "optionnodes.skjema", "optionnodes.svaralternativ_id"],
+            name="fk_optionslist_svaralternativ_id_skjema_iso_periode",
         ),
     )
 
@@ -385,12 +385,12 @@ class EditeringsHistorikk(Base):
     """
 
     __tablename__: str = "editerings_historikk"
-    row_id: Column[int] = Column(Integer, nullable=False)
-    operation: Column[str] = Column(String, nullable=False)
-    old_data: Column[dict | None] = Column(JSON, nullable=True)
-    new_data: Column[dict | None] = Column(JSON, nullable=True)
-    table: Column[str] = Column(String, nullable=False)
-    changed_at: Column[datetime] = Column(
+    rad_id: Column[int] = Column(Integer, nullable=False)
+    operasjon: Column[str] = Column(String, nullable=False)
+    gammel_data: Column[dict | None] = Column(JSON, nullable=True)
+    ny_data: Column[dict | None] = Column(JSON, nullable=True)
+    tabell: Column[str] = Column(String, nullable=False)
+    endret: Column[datetime] = Column(
         DateTime,
         nullable=False,
         server_default=func.now(),
