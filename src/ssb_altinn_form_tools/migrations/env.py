@@ -111,6 +111,16 @@ def run_migrations_online() -> None:
 
     # Cast or narrow the type cleanly for the context configuration step
     if isinstance(connectable, Connection):
+        if target_engine.dialect.name == "duckdb":
+            # WORKAROUND: DuckDB lacks PostgreSQL's native `REGCLASS` system type.
+            # Since `duckdb-engine` inherits from SQLAlchemy's `PGDialect`, constraint
+            # reflection queries use `CAST('pg_catalog.pg_constraint' AS REGCLASS)`.
+            # Registering `REGCLASS` as an alias for `VARCHAR` prevents DuckDB's parser 
+            # from throwing a fatal "Type with name REGCLASS does not exist!" Catalog Error.
+            #try:
+            #    connectable.execute(text("CREATE TYPE REGCLASS AS VARCHAR"))
+            #except Exception:
+                pass
         context.configure(
             connection=connectable,
             target_metadata=target_metadata,
@@ -121,6 +131,16 @@ def run_migrations_online() -> None:
         context.run_migrations()
     elif isinstance(connectable, Engine):
         with connectable.begin() as connection:
+            if target_engine.dialect.name == "duckdb":
+                # WORKAROUND: DuckDB lacks PostgreSQL's native `REGCLASS` system type.
+                # Since `duckdb-engine` inherits from SQLAlchemy's `PGDialect`, constraint
+                # reflection queries use `CAST('pg_catalog.pg_constraint' AS REGCLASS)`.
+                # Registering `REGCLASS` as an alias for `VARCHAR` prevents DuckDB's parser 
+                # from throwing a fatal "Type with name REGCLASS does not exist!" Catalog Error.
+                #try:
+                #    connection.execute(text("CREATE TYPE REGCLASS AS VARCHAR"))
+                #except Exception:
+                    pass
             context.configure(
                 connection=connection,
                 target_metadata=target_metadata,
@@ -131,6 +151,16 @@ def run_migrations_online() -> None:
             context.run_migrations()
     else:
         # At this point, the type checker accurately narrows 'connectable' to Connection
+        if target_engine.dialect.name == "duckdb":
+            # WORKAROUND: DuckDB lacks PostgreSQL's native `REGCLASS` system type.
+            # Since `duckdb-engine` inherits from SQLAlchemy's `PGDialect`, constraint
+            # reflection queries use `CAST('pg_catalog.pg_constraint' AS REGCLASS)`.
+            # Registering `REGCLASS` as an alias for `VARCHAR` prevents DuckDB's parser 
+            # from throwing a fatal "Type with name REGCLASS does not exist!" Catalog Error.
+            try:
+                connectable.execute(text("CREATE TYPE REGCLASS AS VARCHAR"))
+            except Exception:
+                pass
         context.configure(
             connection=connectable,
             target_metadata=target_metadata,
