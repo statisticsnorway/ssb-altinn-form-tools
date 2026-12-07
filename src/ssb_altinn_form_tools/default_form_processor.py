@@ -207,16 +207,43 @@ class DefaultFormProcessor(MetaFormProcessor):
         return None
 
     def _move_folder_to_processed(self, folder: Path) -> Path:
-        """Moves a directory to a sibling directory ending with '_processed'."""
+        """Moves a directory to a sibling directory ending with '_processed' or under a separate processed root, cleaning up empty parent folders."""
         if not folder.exists():
             return folder
-        processed_folder = folder.with_name(f"{folder.name}_processed")
+
+        base_path_obj = Path(self._form_base_path)
+        try:
+            relative_path = folder.relative_to(base_path_obj)
+            processed_base = Path(f"{self._form_base_path}_processed")
+            processed_folder = processed_base / relative_path
+        except ValueError:
+            # Fallback to sibling with _processed if folder is not under self._form_base_path
+            processed_folder = folder.with_name(f"{folder.name}_processed")
+
+        # Ensure target parent directories exist
+        processed_folder.parent.mkdir(parents=True, exist_ok=True)
+
         if processed_folder.exists():
             if processed_folder.is_dir():
                 shutil.rmtree(processed_folder)
             else:
                 processed_folder.unlink()
+
         shutil.move(str(folder), str(processed_folder))
+
+        # Clean up empty parent directories of the source folder recursively
+        parent = folder.parent
+        while parent != base_path_obj and parent.exists():
+            try:
+                # Check if parent is a directory and is empty
+                if parent.is_dir() and not any(parent.iterdir()):
+                    parent.rmdir()
+                    parent = parent.parent
+                else:
+                    break
+            except OSError:
+                break
+
         return processed_folder
 
     def _process_forms(self, forms: list[str]) -> None:
