@@ -147,12 +147,13 @@ class DefaultFormProcessor(MetaFormProcessor):
             Mutates `extracted_form.form_data` by setting the `alias` field where
             applicable.
         """
-        for idx, _ in enumerate(extracted_form.form_data):
-            if extracted_form.form_data[idx].feltnavn in mapping:
-                key = extracted_form.form_data[idx].feltnavn
-                alias = mapping.get(key)
+        for idx, item in enumerate(extracted_form.form_data):
+            if item.feltnavn in mapping:
+                alias = mapping.get(item.feltnavn)
                 if alias:
-                    extracted_form.form_data[idx].alias = alias
+                    extracted_form.form_data[idx] = item.model_copy(
+                        update={"alias": alias}
+                    )
 
     def _process_form(
         self, xml_path: Path, json_data: FormJsonData
