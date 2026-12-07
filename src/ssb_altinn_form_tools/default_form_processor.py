@@ -151,6 +151,7 @@ class DefaultFormProcessor(MetaFormProcessor):
             if item.feltnavn in mapping:
                 alias = mapping.get(item.feltnavn)
                 if alias:
+                    assert isinstance(alias, str)
                     extracted_form.form_data[idx] = item.model_copy(
                         update={"alias": alias}
                     )
