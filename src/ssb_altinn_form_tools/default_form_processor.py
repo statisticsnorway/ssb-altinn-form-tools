@@ -1,5 +1,6 @@
 import glob
 import logging
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -70,6 +71,7 @@ class DefaultFormProcessor(MetaFormProcessor):
         ) = None,
         ra_version: int | None = None,
         alternative_glob_path: str | None = None,
+        move_processed: bool = False
     ) -> None:
         """Initializes the default form processor.
 
@@ -98,6 +100,8 @@ class DefaultFormProcessor(MetaFormProcessor):
             alternative_glob_path: Globbable path to all forms. Eg. '/**/*.xml'.
                 We try to automatically discover forms based on the standard directory structure
                 provided by team suv. If you another directory structure, this argument can be set.
+            move_processed: If true, will move processed folders to a _processed folder at det form root.
+                This improves globbing times. Will default to true at one point.
         """
         self._extractor = extractor
         self._connector = connector
@@ -106,6 +110,7 @@ class DefaultFormProcessor(MetaFormProcessor):
         self._form_name = form_name
         self._alias_mapping = alias_mapping
         self._ra_version = ra_version
+        self._move_processed = move_processed
         self._glob_path = (
             alternative_glob_path
             if alternative_glob_path
@@ -128,7 +133,12 @@ class DefaultFormProcessor(MetaFormProcessor):
             list[str]: A list of file paths to XML form files discovered
             within the base directory (searched recursively).
         """
-        return glob.glob(self._glob_path)
+        all_files = glob.glob(self._glob_path)
+        return [
+            f
+            for f in all_files
+            if not any(part.endswith("_processed") for part in Path(f).parts)
+        ]
 
     def _map_alias(
         self, mapping: dict[str, str], extracted_form: ExtractedForm
@@ -147,12 +157,14 @@ class DefaultFormProcessor(MetaFormProcessor):
             Mutates `extracted_form.form_data` by setting the `alias` field where
             applicable.
         """
-        for idx, _ in enumerate(extracted_form.form_data):
-            if extracted_form.form_data[idx].feltnavn in mapping:
-                key = extracted_form.form_data[idx].feltnavn
-                alias = mapping.get(key)
+        for idx, item in enumerate(extracted_form.form_data):
+            if item.feltnavn in mapping:
+                alias = mapping.get(item.feltnavn)
                 if alias:
-                    extracted_form.form_data[idx].alias = alias
+                    assert isinstance(alias, str)
+                    extracted_form.form_data[idx] = item.model_copy(
+                        update={"alias": alias}
+                    )
 
     def _process_form(
         self, xml_path: Path, json_data: FormJsonData
@@ -198,6 +210,46 @@ class DefaultFormProcessor(MetaFormProcessor):
             )
         return None
 
+    def _move_folder_to_processed(self, folder: Path) -> Path:
+        """Moves a directory to a sibling directory ending with '_processed' or under a separate processed root, cleaning up empty parent folders."""
+        if not folder.exists():
+            return folder
+
+        base_path_obj = Path(self._form_base_path)
+        try:
+            relative_path = folder.relative_to(base_path_obj)
+            processed_base = Path(f"{self._form_base_path}_processed")
+            processed_folder = processed_base / relative_path
+        except ValueError:
+            # Fallback to sibling with _processed if folder is not under self._form_base_path
+            processed_folder = folder.with_name(f"{folder.name}_processed")
+
+        # Ensure target parent directories exist
+        processed_folder.parent.mkdir(parents=True, exist_ok=True)
+
+        if processed_folder.exists():
+            if processed_folder.is_dir():
+                shutil.rmtree(processed_folder)
+            else:
+                processed_folder.unlink()
+
+        shutil.move(str(folder), str(processed_folder))
+
+        # Clean up empty parent directories of the source folder recursively
+        parent = folder.parent
+        while parent != base_path_obj and parent.exists():
+            try:
+                # Check if parent is a directory and is empty
+                if parent.is_dir() and not any(parent.iterdir()):
+                    parent.rmdir()
+                    parent = parent.parent
+                else:
+                    break
+            except OSError:
+                break
+
+        return processed_folder
+
     def _process_forms(self, forms: list[str]) -> None:
         """Processes a collection of form file paths.
 
@@ -209,6 +261,9 @@ class DefaultFormProcessor(MetaFormProcessor):
             forms: List of XML file paths to process.
         """
         new_forms: list[ExtractedForm] = []
+        new_form_folders: set[Path] = set()
+        skipped_folders: set[Path] = set()
+
         for form in forms:
             file_path = Path(form)
 
@@ -220,12 +275,15 @@ class DefaultFormProcessor(MetaFormProcessor):
             extracted_form = self._process_form(file_path, json_data)
             if extracted_form:
                 new_forms.append(extracted_form)
+                new_form_folders.add(file_path.parent)
+            else:
+                skipped_folders.add(file_path.parent)
+
+        # Deduplicate folders: if a folder has both new and skipped forms, handle it as new
+        skipped_folders = skipped_folders - new_form_folders
 
         self._connector.begin_transaction()
         try:
-            self._connector.insert_contact_info(
-                [form.contact_info for form in new_forms]
-            )
             form_data = []
             unit_info = []
             periods = []
@@ -233,15 +291,24 @@ class DefaultFormProcessor(MetaFormProcessor):
                 form_data.extend(form_to_insert.form_data)
                 unit_info.extend(form_to_insert.unit_info)
                 periods.append(form_to_insert.reception.iso_periode)
-            self._connector.insert_form_data(form_data)
-            self._connector.insert_form_data_unedited(form_data)
+
+            self._connector.insert_unit(
+                list(set([form_to_insert.unit for form_to_insert in new_forms]))
+            )
+
+            self._connector.insert_unit_info(list(set(unit_info)))
+
             self._connector.insert_form_reception(
                 [form_to_insert.reception for form_to_insert in new_forms]
             )
-            self._connector.insert_unit(
-                [form_to_insert.unit for form_to_insert in new_forms]
+
+            self._connector.insert_contact_info(
+                [form.contact_info for form in new_forms]
             )
-            self._connector.insert_unit_info(unit_info)
+
+            self._connector.insert_form_data(form_data)
+
+            self._connector.insert_form_data_unedited(form_data)
 
             for period in set(periods):
                 options_exists = self._connector.validate_options_exists(
@@ -279,7 +346,7 @@ class DefaultFormProcessor(MetaFormProcessor):
 
         except Exception as e:
             self._connector.rollback()
-            logger.error(e)
+            logger.exception(e)
             logger.error("Due to the previous error the insert was rolled back")
         else:
             self._connector.commit()
@@ -287,6 +354,21 @@ class DefaultFormProcessor(MetaFormProcessor):
                 form_to_insert.reception.refnr for form_to_insert in new_forms
             ]
             logger.info(f"Form {inserted_form_ids} was inserted into the database")
+
+            # Move successfully processed new form folders
+            if self._move_processed:
+                for folder in new_form_folders:
+                    try:
+                        self._move_folder_to_processed(folder)
+                    except Exception as move_err:
+                        logger.exception(f"Failed to move folder {folder}: {move_err}")
+
+                # Move skipped form folders
+                for folder in skipped_folders:
+                    try:
+                        self._move_folder_to_processed(folder)
+                    except Exception as move_err:
+                        logger.exception(f"Failed to move skipped folder {folder}: {move_err}")
 
     def process_new_forms(self) -> None:
         """Finds and processes all new forms discovered under the base path.

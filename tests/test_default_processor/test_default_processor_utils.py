@@ -103,3 +103,67 @@ def test_xml_convert_to_dict_regular_field() -> None:
             }
         }
     }
+
+
+def test_map_alias_frozen() -> None:
+    import datetime
+
+    from ssb_altinn_form_tools.default_form_processor import DefaultFormProcessor
+    from ssb_altinn_form_tools.models import ContactInfo
+    from ssb_altinn_form_tools.models import ExtractedForm
+    from ssb_altinn_form_tools.models import FormData
+    from ssb_altinn_form_tools.models import FormReception
+    from ssb_altinn_form_tools.models import Unit
+
+    reception = FormReception(
+        start_dato=datetime.datetime(2026, 1, 1),
+        slutt_dato=datetime.datetime(2026, 12, 31),
+        iso_periode="2026",
+        skjema="RA-1234",
+        ident="123456789",
+        refnr="ref-123",
+        dato_mottatt=datetime.datetime(2026, 12, 1),
+        kommentar="",
+        aktiv=True,
+    )
+    contact_info = ContactInfo(
+        iso_periode="2026",
+        skjema="RA-1234",
+        ident="123456789",
+        refnr="ref-123",
+    )
+    unit = Unit(
+        iso_periode="2026",
+        ident="123456789",
+        skjema="RA-1234",
+    )
+    form_data = [
+        FormData(
+            feltsti="path.to.field",
+            feltnavn="field_name",
+            verdi="some_value",
+            iso_periode="2026",
+            skjema="RA-1234",
+            ident="123456789",
+            refnr="ref-123",
+        )
+    ]
+    extracted_form = ExtractedForm(
+        reception=reception,
+        contact_info=contact_info,
+        unit=unit,
+        unit_info=[],
+        form_data=form_data,
+    )
+
+    from unittest.mock import MagicMock
+
+    processor = DefaultFormProcessor(
+        form_name="dummy",
+        form_base_path="dummy",
+        extractor=MagicMock(),
+        connector=MagicMock(),
+    )
+
+    processor._map_alias({"field_name": "alias_name"}, extracted_form)
+    assert extracted_form.form_data[0].alias == "alias_name"

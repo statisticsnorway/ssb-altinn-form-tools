@@ -18,6 +18,7 @@ except ImportError as e:
 import pandas as pd
 
 from .meta_storage_connector import MetaStorageConnector
+from .migrations.parquedit_migrations import _MIGRATIONS
 from .models import ContactInfo
 from .models import FormData
 from .models import FormReception
@@ -106,6 +107,25 @@ class ParqueditStorageConnector(MetaStorageConnector):
         self._create_unit_table()
         self._create_optionnodes_table()
         self._create_optionslist_table()
+
+    def _run_migrations(self):
+        sess = self._engine
+        for idx, migration in enumerate(_MIGRATIONS):
+            tx = sess.begin()
+            tx = tx.execute(migration)
+            tx = tx.execute(
+                "INSERT INTO __schema_version(schema_version, migration) VALUES(?, ?)",
+                (idx, migration),
+            )
+            try:
+                _ = tx.commit()
+                logger.debug(f"Migration {idx} was completed: {migration}")
+            except Exception as e:
+                _ = tx.rollback()
+                logger.error(
+                    f"Migration failed with error {e}. Ran migration id {idx}: {migration}"
+                )
+                raise e
 
     def _get_ingested_forms(self) -> list[str]:
         sess = self._engine
@@ -488,7 +508,19 @@ class ParqueditStorageConnector(MetaStorageConnector):
 
         """
         table_name = "enheter"
-        model = [model.model_dump() for model in unit]
+
+        # Need to check for duplicate units
+        periods = [model.iso_periode for model in unit]
+        existing_units = self._engine.execute(
+            f"SELECT ident, iso_periode FROM {table_name} WHERE iso_periode IN ?",
+            (periods,),
+        ).fetchall()
+
+        model = []
+        for item in unit:
+            if (item.ident, item.iso_periode) not in existing_units:
+                model.append(item.model_dump())
+
         self._insert(model, table_name)
 
     @override
@@ -499,10 +531,19 @@ class ParqueditStorageConnector(MetaStorageConnector):
             units: Unit key-value attributes to persist.
         """
         table_name = "enhetsinfo"
+
+        periods = [model.iso_periode for model in units]
+        existing_units = self._engine.execute(
+            f"SELECT ident, iso_periode FROM {table_name} WHERE iso_periode IN ?",
+            (periods,),
+        ).fetchall()
+
+        # Need to check for duplicate unit info
         unit_info: list[dict[str, Any]] = []
         for item in units:
-            model = item.model_dump()
-            unit_info.append(model)
+            if (item.ident, item.iso_periode) not in existing_units:
+                unit_info.append(item.model_dump())
+
         self._insert(unit_info, table_name)
 
     @override
