@@ -1,6 +1,6 @@
 [project]
 name = "ssb-altinn-form-tools"
-version = "1.0.1"
+version = "1.1.1"
 description = "SSB Altinn Form Tools"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -38,7 +38,7 @@ repository = "https://github.com/statisticsnorway/ssb-altinn-form-tools"
 
 [project.optional-dependencies]
 parquedit = [
-  "ssb-parquedit==0.1.1",
+  "ssb-parquedit>=0.2.0,<0.3.0",
 ]
 quack = [
   "duckdb>=2.0.1",

@@ -3389,7 +3389,7 @@ wheels = [
 
 [[package]]
 name = "ssb-altinn-form-tools"
-version = "1.0.1"
+version = "1.1.1"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
@@ -3525,7 +3525,7 @@ lint = [
 
 [[package]]
 name = "ssb-parquedit"
-version = "0.1.1"
+version = "0.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
@@ -3536,9 +3536,9 @@ dependencies = [
     { name = "pyarrow" },
     { name = "tenacity" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/4f/f9/6e093ab24ff92e238e7e6eb3bb1ebc1be9dee38a544b2400cf98303c9e69/ssb_parquedit-0.1.1.tar.gz", hash = "sha256:d6f1dd8db956596aef87f0361e8e48e646f6db3e1cc9482ac8542ac53c724188", size = 35902, upload-time = "2026-10-06T10:08:39.253Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ab/c8/dbba027475163f3a72574068f23605a3c8f8b87fc5ac26057fa0166263ff/ssb_parquedit-0.2.0.tar.gz", hash = "sha256:78285e3781bf750ac55e4a1cc261a444cd7bcecf2dd0b5b0079c1506489f0727", size = 44359, upload-time = "2026-12-08T11:33:18.532Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/39/5c/005f1134c44ba6f57b21074b1070d1f1fbc579c5be2112a6cc487c20a5bd/ssb_parquedit-0.1.1-py3-none-any.whl", hash = "sha256:a9f1b386bee0b3bc9780ec94f1eb6e8e6bcfd61e5d1d8e1878f7c21d7b5dd5de", size = 36903, upload-time = "2026-10-06T10:08:37.385Z" },
+    { url = "https://files.pythonhosted.org/packages/00/4a/f429ac4a2963a4615e9a0ba2a66821b6045110dbee0185b6e16381d5202d/ssb_parquedit-0.2.0-py3-none-any.whl", hash = "sha256:dcedaf70652ac003ccd9776d7d080fc18aa3e915eb8eae13de893b1282307b52", size = 44539, upload-time = "2026-12-08T11:33:17.233Z" },
 ]
 
 [[package]]
