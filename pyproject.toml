@@ -20,7 +20,7 @@ dependencies = [
   "pytz>=2025.2",
   "requests>=2.32.5",
   "sqlalchemy>=2.0.46",
-  "ssb-parquedit==0.1.1",
+  "ssb-parquedit>=0.2.0,<0.3.0",
   "xmltodict>=1.0.3,<2.0.0",
 ]
 
@@ -32,7 +32,7 @@ repository = "https://github.com/statisticsnorway/ssb-altinn-form-tools"
 
 [project.optional-dependencies]
 parquedit = [
-  "ssb-parquedit==0.1.1",
+  "ssb-parquedit>=0.2.0,<0.3.0",
 ]
 sqlalchemy = []
 

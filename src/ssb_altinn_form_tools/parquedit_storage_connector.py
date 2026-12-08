@@ -50,7 +50,7 @@ class ParqueditStorageConnector(MetaStorageConnector):
         """
         self._parquedit: ParquEdit = engine
         self._engine: DuckDBPyConnection = engine._get_connection().raw
-        self._session: DuckDBPyConnection | None = None
+        self._session: DuckDBPyConnection | None = self._engine
 
     @override
     def begin_transaction(self) -> None:
@@ -62,7 +62,7 @@ class ParqueditStorageConnector(MetaStorageConnector):
             writers, staging areas, or atomic rename workflows rather than a
             database transaction.
         """
-        self._session = self._engine.begin()
+        pass
 
     def _get_session(self) -> DuckDBPyConnection:
         """Returns the active session or raises if not started.
@@ -80,12 +80,12 @@ class ParqueditStorageConnector(MetaStorageConnector):
     @override
     def rollback(self) -> None:
         """Rolls back the current transaction (placeholder)."""
-        _ = self._get_session().rollback()
+        pass
 
     @override
     def commit(self) -> None:
         """Commits the current transaction (placeholder)."""
-        _ = self._get_session().commit()
+        pass
 
     @override
     def create_tables_if_not_exists(self) -> None:
