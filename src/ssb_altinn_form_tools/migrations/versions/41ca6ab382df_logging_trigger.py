@@ -25,7 +25,7 @@ def upgrade() -> None:
         CREATE TABLE skjemadata_logg (
             logg_tid TIMESTAMP DEFAULT current_timestamp,
             operasjon VARCHAR,
-            post_id INTEGER,
+            rad_id INTEGER,
             endringer VARIANT
         );
     """))
@@ -37,7 +37,7 @@ def upgrade() -> None:
         AFTER INSERT ON skjemadata
         REFERENCING NEW TABLE AS ny
         FOR EACH STATEMENT
-        INSERT INTO skjemadata_logg (operasjon, post_id, endringer)
+        INSERT INTO skjemadata_logg (operasjon, rad_id, endringer)
         SELECT
             'INSERT',
             ny.id,
@@ -51,7 +51,7 @@ def upgrade() -> None:
         AFTER UPDATE ON skjemadata
         REFERENCING OLD TABLE AS gammel NEW TABLE AS ny
         FOR EACH STATEMENT
-        INSERT INTO skjemadata_logg (operasjon, post_id, endringer)
+        INSERT INTO skjemadata_logg (operasjon, rad_id, endringer)
         SELECT
             'UPDATE',
             ny.id,
@@ -65,7 +65,7 @@ def upgrade() -> None:
         AFTER DELETE ON skjemadata
         REFERENCING OLD TABLE AS gammel
         FOR EACH STATEMENT
-        INSERT INTO skjemadata_logg (operasjon, post_id, endringer)
+        INSERT INTO skjemadata_logg (operasjon, rad_id, endringer)
         SELECT
             'DELETE',
             gammel.id,
