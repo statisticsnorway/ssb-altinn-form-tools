@@ -1,6 +1,7 @@
 import datetime
 import socket
 from collections.abc import Iterator
+from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import Engine
@@ -42,9 +43,9 @@ FORM_RECEPTION = FormReception.model_validate(
         status="Under arbeid",
         kommentar="komm",
         aktiv=True,
-        start_date=datetime.datetime(2026, 1, 1),
-        end_date=datetime.datetime(2026, 12, 31),
-        dato_mottatt=datetime.datetime(2026, 5, 1),
+        start_date=datetime.datetime(2026, 1, 1, tzinfo=ZoneInfo("Europe/Oslo")),
+        end_date=datetime.datetime(2026, 12, 31, tzinfo=ZoneInfo("Europe/Oslo")),
+        dato_mottatt=datetime.datetime(2026, 5, 1, tzinfo=ZoneInfo("Europe/Oslo")),
         periodeAAr=2026,
         periodeType="AAR",
         periodeNummer=1,
@@ -223,7 +224,6 @@ def test_insert_form_reception(
 
     assert len(res) == 1
     res_unit = FormReception.model_validate(model.__dict__)
-
     assert res_unit == FORM_RECEPTION
 
 

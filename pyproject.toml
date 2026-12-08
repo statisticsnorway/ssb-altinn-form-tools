@@ -16,7 +16,6 @@ classifiers = [
 
 dependencies = [
   "alembic>=1.20.0",
-  "duckdb-engine>=0.17.0",
   "pandas-stubs>=3.0.5.260730,<4.0.0.0",
   "pendulum>=3.2.0",
   "psycopg[binary]>=3.3.6",
@@ -24,10 +23,14 @@ dependencies = [
   "pytz>=2025.2",
   "requests>=2.32.5",
   "sqlalchemy<2.1.0",
-  #"ssb-parquedit==0.0.11",
   "types-requests>=2.33.0.20260712",
   "types-xmltodict>=1.0.1.20260518,<2.0.0.0",
   "xmltodict>=1.0.3,<2.0.0",
+  "ssb-parquedit>=0.2.0,<0.3.0",
+  "duckdb>=2.0.1",
+  "duckdb-core-ext-httpfs==2.0.1",
+  "duckdb-core-ext-quack==2.0.1",
+  "duckdb-engine>=0.17.0",
 ]
 
 [project.urls]
@@ -35,19 +38,6 @@ Changelog = "https://github.com/statisticsnorway/ssb-altinn-form-tools/releases"
 documentation = "https://statisticsnorway.github.io/ssb-altinn-form-tools"
 homepage = "https://github.com/statisticsnorway/ssb-altinn-form-tools"
 repository = "https://github.com/statisticsnorway/ssb-altinn-form-tools"
-
-[project.optional-dependencies]
-parquedit = [
-  "ssb-parquedit>=0.2.0,<0.3.0",
-]
-quack = [
-  "duckdb>=2.0.1",
-  "duckdb-core-ext-httpfs==2.0.1",
-  "duckdb-core-ext-quack==2.0.1",
-  "duckdb-engine>=0.17.0",
-]
-
-sqlalchemy = []
 
 [dependency-groups]
 doc = [
@@ -200,9 +190,4 @@ classmethod-decorators = ["classmethod", "validator", "root_validator", "pydanti
 
 [tool.uv]
 exclude-newer = "7 days"
-conflicts = [
-    [
-        { extra = "parquedit" },
-        { extra = "quack" },
-    ],
-]
+exclude-newer-package = { ssb-parquedit = false }

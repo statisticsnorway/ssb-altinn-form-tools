@@ -510,15 +510,15 @@ class ParqueditStorageConnector(MetaStorageConnector):
         table_name = "enheter"
 
         # Need to check for duplicate units
-        periods = [model.iso_period for model in unit]
+        periods = [model.iso_periode for model in unit]
         existing_units = self._engine.execute(
-            f"SELECT ident, iso_period FROM {table_name} WHERE iso_period IN ?",
+            f"SELECT ident, iso_periode FROM {table_name} WHERE iso_periode IN ?",
             (periods,),
         ).fetchall()
 
         model = []
         for item in unit:
-            if (item.ident, item.iso_period) not in existing_units:
+            if (item.ident, item.iso_periode) not in existing_units:
                 model.append(item.model_dump())
 
         self._insert(model, table_name)
@@ -532,16 +532,16 @@ class ParqueditStorageConnector(MetaStorageConnector):
         """
         table_name = "enhetsinfo"
 
-        periods = [model.iso_period for model in units]
+        periods = [model.iso_periode for model in units]
         existing_units = self._engine.execute(
-            f"SELECT ident, iso_period FROM {table_name} WHERE iso_period IN ?",
+            f"SELECT ident, iso_periode FROM {table_name} WHERE iso_periode IN ?",
             (periods,),
         ).fetchall()
 
         # Need to check for duplicate unit info
         unit_info: list[dict[str, Any]] = []
         for item in units:
-            if (item.ident, item.iso_period) not in existing_units:
+            if (item.ident, item.iso_periode) not in existing_units:
                 unit_info.append(item.model_dump())
 
         self._insert(unit_info, table_name)
