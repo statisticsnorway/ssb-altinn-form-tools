@@ -71,6 +71,7 @@ class DefaultFormProcessor(MetaFormProcessor):
         ) = None,
         ra_version: int | None = None,
         alternative_glob_path: str | None = None,
+        move_processed: bool = False
     ) -> None:
         """Initializes the default form processor.
 
@@ -99,6 +100,8 @@ class DefaultFormProcessor(MetaFormProcessor):
             alternative_glob_path: Globbable path to all forms. Eg. '/**/*.xml'.
                 We try to automatically discover forms based on the standard directory structure
                 provided by team suv. If you another directory structure, this argument can be set.
+            move_processed: If true, will move processed folders to a _processed folder at det form root.
+                This improves globbing times. Will default to true at one point.
         """
         self._extractor = extractor
         self._connector = connector
@@ -107,6 +110,7 @@ class DefaultFormProcessor(MetaFormProcessor):
         self._form_name = form_name
         self._alias_mapping = alias_mapping
         self._ra_version = ra_version
+        self._move_processed = move_processed
         self._glob_path = (
             alternative_glob_path
             if alternative_glob_path
@@ -342,7 +346,7 @@ class DefaultFormProcessor(MetaFormProcessor):
 
         except Exception as e:
             self._connector.rollback()
-            logger.error(e)
+            logger.exception(e)
             logger.error("Due to the previous error the insert was rolled back")
         else:
             self._connector.commit()
@@ -352,18 +356,19 @@ class DefaultFormProcessor(MetaFormProcessor):
             logger.info(f"Form {inserted_form_ids} was inserted into the database")
 
             # Move successfully processed new form folders
-            for folder in new_form_folders:
-                try:
-                    self._move_folder_to_processed(folder)
-                except Exception as move_err:
-                    logger.error(f"Failed to move folder {folder}: {move_err}")
+            if self._move_processed:
+                for folder in new_form_folders:
+                    try:
+                        self._move_folder_to_processed(folder)
+                    except Exception as move_err:
+                        logger.exception(f"Failed to move folder {folder}: {move_err}")
 
-            # Move skipped form folders
-            for folder in skipped_folders:
-                try:
-                    self._move_folder_to_processed(folder)
-                except Exception as move_err:
-                    logger.error(f"Failed to move skipped folder {folder}: {move_err}")
+                # Move skipped form folders
+                for folder in skipped_folders:
+                    try:
+                        self._move_folder_to_processed(folder)
+                    except Exception as move_err:
+                        logger.exception(f"Failed to move skipped folder {folder}: {move_err}")
 
     def process_new_forms(self) -> None:
         """Finds and processes all new forms discovered under the base path.
