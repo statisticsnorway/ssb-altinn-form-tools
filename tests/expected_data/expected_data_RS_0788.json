@@ -1,0 +1,38 @@
+{
+    "form_name": "RS0788",
+    "forced_array": [],
+    "forms": [
+        {
+            "form_id": "08a2613f2743",
+            "skjemadata_rows": 30,
+            "kontaktinfo_rows": 1,
+            "skjemamottak_rows": 1,
+            "test_fields": [
+                {
+                    "field_name": "/identSoeknad",
+                    "field_value": "2023/200086-1"
+                },
+                {
+                    "field_name": "/Soeknad/Milepel/2/milepelDato",
+                    "field_value": "2025-10-20"
+                },
+                {
+                    "field_name": "/Byggverk/dispensasjonstype/0",
+                    "field_value": "PLAN"
+                },
+                {
+                    "field_name": "/Byggverk/dispensasjonstype/1",
+                    "field_value": "VEG"
+                },
+                {
+                    "field_name": "/Byggverk/Sjekkpunkt/0/sjekkpunktID",
+                    "field_value": "3.47"
+                },
+                {
+                    "field_name": "/Eiendom/1/gaardsnummer",
+                    "field_value": 29
+                }
+            ]
+        }
+    ]
+}
