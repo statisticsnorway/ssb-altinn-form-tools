@@ -175,6 +175,5 @@ __marimo__/
 .streamlit/secrets.toml
 
 # Other
-/docs/_build/
 *.rej
 *.orig

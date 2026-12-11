@@ -116,9 +116,6 @@ This project was generated from [Statistics Norway]'s [SSB PyPI Template].
 [ssb pypi template]: https://github.com/statisticsnorway/ssb-pypitemplate
 [file an issue]: https://github.com/statisticsnorway/ssb-altinn-form-tools/issues
 [pip]: https://pip.pypa.io/
-
-<!-- github-only -->
-
 [license]: https://github.com/statisticsnorway/ssb-altinn-form-tools/blob/main/LICENSE
 [contributor guide]: https://github.com/statisticsnorway/ssb-altinn-form-tools/blob/main/CONTRIBUTING.md
-[reference guide]: https://statisticsnorway.github.io/ssb-altinn-form-tools/reference.html
+[reference guide]: https://statisticsnorway.github.io/ssb-altinn-form-tools/reference/api/
