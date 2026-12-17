@@ -143,14 +143,14 @@ class FormMetadata:
     def __init__(
         self,
         form_name: str,
-        ra_version: int | None = None,
+        form_version: int | None = None,
         max_retries: int = 3,
     ) -> None:
         """Initializes the default form processor.
 
         Args:
             form_name: Canonical form name used to build the top-level XML key.
-            ra_version: An optional argument denoting which data-version
+            form_version: An optional argument denoting which data-version
                 of the form to use. This is automatically set to 1 if no argument is
                 provided.
             max_retries: Number of retries if a metadata request fails.
@@ -160,45 +160,43 @@ class FormMetadata:
         self._form_name = form_name
         self._filtered_data: list[dict[str, Any]] | None = None
         self.array_fields: list[str] | None = None
-        self._jsonschema_url = self._create_json_schema_url(form_name, ra_version)
-        self._metadata_url = self._create_metadata_url(form_name, ra_version)
+        self._jsonschema_url = self._create_json_schema_url(form_name, form_version)
+        self._metadata_url = self._create_metadata_url(form_name, form_version)
 
     def _create_json_schema_url(
         self,
         form_name: str,
-        ra_version: int | None = None,
+        form_version: int | None = None,
     ) -> str:
-        ra_nummer = f"{form_name[:2]}-{form_name[2:]}A3"  # Eksempel: "RA-1234A3"
-        version = ra_version if ra_version else 1  # Eksempel: 1 (numerisk)
+        # The prefix (RA, RS, ...) is kept as-is: "RS0848" -> "RS-0848" / "rs0848"
+        form_base = f"{form_name[:2]}-{form_name[2:]}"
+        form_id = form_name.lower()
+        version = form_version if form_version else 1
+        version_str = f"{version:02d}"
 
-        ra_base = ra_nummer.split("A3")[0]  # "RA-0848"
-        ra_id = ra_base.replace("-", "").lower()  # "ra0848"
-        version_str = f"{version:02d}"  # "01"
-
-        return f"https://ssb.apps.altinn.no/ssb/{ra_id}-{version_str}/api/jsonschema/A3_{ra_base}_M"
+        return f"https://ssb.apps.altinn.no/ssb/{form_id}-{version_str}/api/jsonschema/A3_{form_base}_M"
 
     def _create_metadata_url(
         self,
         form_name: str,
-        ra_version: int | None = None,
+        form_version: int | None = None,
     ) -> str:
         self._form_name = form_name
-        ra_nummer = f"{form_name[:2]}-{form_name[2:]}A3"  # Eksempel: "RA-1234A3"
-        version = ra_version if ra_version else 1  # Eksempel: 1 (numerisk)
+        form_id = form_name.lower()
+        version = form_version if form_version else 1
+        version_str = f"{version:02d}"
 
-        ra_base = ra_nummer.split("A3")[0]  # "RA-0848"
-        ra_id = ra_base.replace("-", "").lower()  # "ra0848"
-        version_str = f"{version:02d}"  # "01"
+        return f"https://ssb.apps.tt02.altinn.no/ssb/{form_id}-{version_str}/api/getskjemakonfig"
 
-        return f"https://ssb.apps.tt02.altinn.no/ssb/{ra_id}-{version_str}/api/getskjemakonfig"
-
-    def _get_metadata(self, ra_version: int | None = None) -> list[dict[str, Any]]:
+    def _get_metadata(self, form_version: int | None = None) -> list[dict[str, Any]]:
         if self._filtered_data is None:
-            if ra_version:
-                url = self._create_metadata_url(self._form_name, ra_version)
+            if form_version:
+                url = self._create_metadata_url(self._form_name, form_version)
                 urls = []
-                for i in range(ra_version, 5):
-                    url = self._create_json_schema_url(self._form_name, ra_version + i)
+                for i in range(form_version, 5):
+                    url = self._create_json_schema_url(
+                        self._form_name, form_version + i
+                    )
                     urls.append(url)
             else:
                 url = self._jsonschema_url
@@ -223,7 +221,7 @@ class FormMetadata:
             return self._filtered_data
 
     def extract_options_list(
-        self, skjema: str, iso_periode: str, ra_version: int | None = None
+        self, skjema: str, iso_periode: str, form_version: int | None = None
     ) -> list[OptionMetadataModel]:
         """Extract metadata related for all defined options lists and their options."""
         processed: list[OptionMetadataModel] = []
@@ -237,10 +235,10 @@ class FormMetadata:
         return processed
 
     def extract_options_nodes(
-        self, skjema: str, iso_periode: str, ra_version: int | None = None
+        self, skjema: str, iso_periode: str, form_version: int | None = None
     ) -> list[OptionNodes]:
         """Extract metadata related to which nodes has defined options."""
-        processed = self.extract_options_list(skjema, iso_periode, ra_version)
+        processed = self.extract_options_list(skjema, iso_periode, form_version)
         unique_option, nodes_options = _process_options(processed)
         options = []
         for key in unique_option.keys():
@@ -254,7 +252,7 @@ class FormMetadata:
             options.append(model)
         return options
 
-    def get_array_fields(self, ra_version: int | None = None) -> list[str] | None:
+    def get_array_fields(self, form_version: int | None = None) -> list[str] | None:
         """Method for getting array fields.
 
         Will use existings list if method already has been called.
@@ -263,11 +261,13 @@ class FormMetadata:
             return self.array_fields
 
         try:
-            if ra_version:
-                url = self._create_json_schema_url(self._form_name, ra_version)
+            if form_version:
+                url = self._create_json_schema_url(self._form_name, form_version)
                 urls = []
-                for i in range(ra_version, 5):
-                    url = self._create_json_schema_url(self._form_name, ra_version + i)
+                for i in range(form_version, 5):
+                    url = self._create_json_schema_url(
+                        self._form_name, form_version + i
+                    )
                     urls.append(url)
             else:
                 url = self._jsonschema_url

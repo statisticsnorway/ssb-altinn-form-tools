@@ -49,7 +49,7 @@ class FormData(FormNode):
 
     Attributes:
         iso_periode: Reporting year.
-        skjema: Form name or code (e.g., RA-number).
+        skjema: Form name or code (e.g., RA- or RS-number).
         ident: Identifier of the reporting unit.
         refnr: Reference number of the submitted form instance.
     """
@@ -95,7 +95,7 @@ class ContactInfo(BaseModel):
 
     Attributes:
         iso_periode: Reporting year.
-        skjema: Form name or code (e.g., RA-number).
+        skjema: Form name or code (e.g., RA- or RS-number).
         ident: Identifier of the reporting unit.
         refnr: Reference number for the submitted form.
         kontaktperson: Name of the contact person. Alias: ``kontaktPersonNavn``.
@@ -135,7 +135,7 @@ class Unit(BaseModel):
     Attributes:
         iso_periode: Reporting year.
         ident: Unique identifier of the reporting unit.
-        skjema: Form name or code (e.g., RA-number).
+        skjema: Form name or code (e.g., RA- or RS-number).
     """
 
     iso_periode: str

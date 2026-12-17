@@ -1,5 +1,6 @@
 {
     "form_name": "RS0788",
+    "extractor": "rs",
     "forced_array": [],
     "forms": [
         {

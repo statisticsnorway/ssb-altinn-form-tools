@@ -117,7 +117,7 @@ class DefaultFormExtractor(MetaFormExtractor):
 
         Args:
             form_dict_data: XML-data in list or dict form.
-            form: The name of the form (RA-number).
+            form: The name of the form (RA/RS-number).
             ident: The id of the unit.
             refnr: The id number of the form.
             iso_periode: Registered iso_periode.
@@ -158,7 +158,7 @@ class DefaultFormExtractor(MetaFormExtractor):
         Args:
             form_dict_data: Raw form content in dictionary or list form, typically
                 originating from XML parsing.
-            form: The name or code of the form (e.g., RA-number).
+            form: The name or code of the form (e.g., RA- or RS-number).
             ident: The identifier for the reporting unit.
             refnr: The reference number for the submitted form instance.
             iso_periode: Registered iso_periode.
