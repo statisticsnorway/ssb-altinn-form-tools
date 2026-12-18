@@ -51,7 +51,7 @@ def test_processor_parquedit(
     data: Form,
 ) -> None:
 
-    extractor = DefaultFormExtractor()
+    extractor = data.create_extractor()
 
     processor = DefaultFormProcessor(
         form_name=data.form_name,
@@ -131,7 +131,7 @@ def test_processor_sqlalchemy(
     data: Form,
 ) -> None:
 
-    extractor = DefaultFormExtractor()
+    extractor = data.create_extractor()
 
     processor = DefaultFormProcessor(
         form_name=data.form_name,

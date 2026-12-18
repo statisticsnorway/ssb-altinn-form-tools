@@ -33,6 +33,14 @@ We have provided default implementation of the ``MetaFormProcessor``and the ``Me
 from ssb_altinn_form_tools.default_form_extractor import DefaultFormExtractor
 extractor = DefaultFormExtractor()
 ```
+<a id="rs-extractor"></a>
+
+### RS-forms
+RS-forms do not have ``enhetsIdent`` and may have an empty ``Kontakt`` section, so ``DefaultFormExtractor`` cannot process them. Use ``RSFormExtractor`` instead. It uses ``enhetsOrgNr`` as the unit ident and stores an empty contact info row when ``Kontakt`` is empty.
+```python
+from ssb_altinn_form_tools.rs_form_extractor import RSFormExtractor
+extractor = RSFormExtractor()
+```
 <a id="overwrite-extractor"></a>
 
 ### ADVANCED: Overwrite part of the extractor
@@ -188,12 +196,14 @@ processor = DefaultFormProcessor(
         connector=connector,
         #alias_mapping={"fieldname": "alias"},
         #checkbox_mapping=[],
-        #ra_version=1,
+        #form_version=1,
         #alternative_glob_path=None,
     )
 processor.process_new_forms()
 
 ```
+
+`form_name` accepts both RA and RS forms (e.g. `"RA0187"` or `"RS0187"`). The prefix is used as-is when locating the XML root element and when fetching metadata from Altinn. RS-forms need the [RS extractor](#rs-extractor).
 <a id="processor-path"></a>
 
 ### Path to forms

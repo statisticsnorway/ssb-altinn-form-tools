@@ -1,0 +1,31 @@
+{
+    "form_name": "RS0877",
+    "extractor": "rs",
+    "forced_array": [],
+    "forms": [
+        {
+            "form_id": "0efe55ff2820",
+            "skjemadata_rows": 22,
+            "kontaktinfo_rows": 1,
+            "skjemamottak_rows": 1,
+            "test_fields": [
+                {
+                    "field_name": "/dato",
+                    "field_value": "2024-10-18"
+                },
+                {
+                    "field_name": "/bruksomraade",
+                    "field_value": "JORDBRUK"
+                },
+                {
+                    "field_name": "/Plantevernmiddel/registreringsnummer",
+                    "field_value": "12345"
+                },
+                {
+                    "field_name": "/BehandledeVekster/eppoKode",
+                    "field_value": "SOLTU"
+                }
+            ]
+        }
+    ]
+}

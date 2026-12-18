@@ -15,6 +15,5 @@ def test_form_cases() -> None:
         [path.form_name for path in paths]
     )
 
-    assert len(diff) == 1, f"Number of test cases and forms does not match. \
-        All forms must have test cases. Got {len(paths)} forms \
-        and {len(form_cases)} cases.\n Missing cases for {diff}"
+    assert diff == {"RA0574"}, f"Unexpected mismatch between test cases and forms. \
+        Got {len(paths)} forms and {len(form_cases)} cases.\n Missing cases for {diff}"

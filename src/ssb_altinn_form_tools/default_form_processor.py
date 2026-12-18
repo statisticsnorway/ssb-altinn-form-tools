@@ -68,7 +68,7 @@ class DefaultFormProcessor(MetaFormProcessor):
         checkbox_mapping: (
             list[ManualOptionMapping] | list[dict[str, Any]] | None
         ) = None,
-        ra_version: int | None = None,
+        form_version: int | None = None,
         alternative_glob_path: str | None = None,
     ) -> None:
         """Initializes the default form processor.
@@ -92,7 +92,7 @@ class DefaultFormProcessor(MetaFormProcessor):
                 corresponding `FormData` entry.
             checkbox_mapping: Optional mapping for manually adding
                 multi-select fields whose values are encoded as comma-separated strings.
-            ra_version: An optional argument denoting which data-version
+            form_version: An optional argument denoting which data-version
                 of the form to use. This is automatically set to 1 if no argument is
                 provided.
             alternative_glob_path: Globbable path to all forms. Eg. '/**/*.xml'.
@@ -105,14 +105,14 @@ class DefaultFormProcessor(MetaFormProcessor):
         self._form_data_key = f"A3_{form_name}_M"
         self._form_name = form_name
         self._alias_mapping = alias_mapping
-        self._ra_version = ra_version
+        self._form_version = form_version
         self._glob_path = (
             alternative_glob_path
             if alternative_glob_path
             else f"{self._form_base_path}/**/**/**/**/*.xml"
         )
 
-        self._metadata_helper = FormMetadata(form_name, ra_version)
+        self._metadata_helper = FormMetadata(form_name, form_version)
         if checkbox_mapping:
             self._checkbox_mapping = [
                 ManualOptionMapping.model_validate(mapping)
@@ -249,11 +249,11 @@ class DefaultFormProcessor(MetaFormProcessor):
                 )
                 if options_exists is False:
                     options_list = self._metadata_helper.extract_options_list(
-                        self._form_name, period, self._ra_version
+                        self._form_name, period, self._form_version
                     )
 
                     option_nodes = self._metadata_helper.extract_options_nodes(
-                        self._form_name, period, self._ra_version
+                        self._form_name, period, self._form_version
                     )
 
                     for mapping in self._checkbox_mapping:

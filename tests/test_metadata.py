@@ -34,6 +34,17 @@ def test_jsonschema_api() -> None:
     assert len(res) == 3
 
 
+def test_urls_keep_form_prefix() -> None:
+    api = FormMetadata(form_name="RS0438", form_version=2, max_retries=0)
+
+    assert api._jsonschema_url == (
+        "https://ssb.apps.altinn.no/ssb/rs0438-02/api/jsonschema/A3_RS-0438_M"
+    )
+    assert api._metadata_url == (
+        "https://ssb.apps.tt02.altinn.no/ssb/rs0438-02/api/getskjemakonfig"
+    )
+
+
 def test_array_field_extraction() -> None:
     data = {
         "SkjemaData": {

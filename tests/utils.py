@@ -1,10 +1,19 @@
 import glob
 import json
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel
 from pydantic import Field
 from pydantic import computed_field
+
+from ssb_altinn_form_tools.default_form_extractor import DefaultFormExtractor
+from ssb_altinn_form_tools.rs_form_extractor import RSFormExtractor
+
+EXTRACTORS: dict[str, type[DefaultFormExtractor]] = {
+    "default": DefaultFormExtractor,
+    "rs": RSFormExtractor,
+}
 
 
 class FormInfo(BaseModel):
@@ -33,7 +42,7 @@ class FormInfo(BaseModel):
 
 
 def form_paths() -> list[FormInfo]:
-    form_paths = glob.glob("tests/testdata/RA*")
+    form_paths = glob.glob("tests/testdata/R[AS]*")
     paths = [Path(path) for path in form_paths]
     infos = FormInfo.from_paths(paths)
     return infos
@@ -57,6 +66,10 @@ class Form(BaseModel):
     form_name: str
     forms: list[FormTestParams]
     forced_array: list[str] = Field(default_factory=lambda: [])
+    extractor: Literal["default", "rs"] = "default"
+
+    def create_extractor(self) -> DefaultFormExtractor:
+        return EXTRACTORS[self.extractor]()
 
     @computed_field  # type: ignore[prop-decorator]
     @property
